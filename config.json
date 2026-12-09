@@ -1,0 +1,29 @@
+{
+  "base_url": "https://lapp.aplis.inf.br",
+  "codigo_exame_ihq": "6",
+  "nome_exame_ihq": "IMUNOISTOQUÍMICA INTERNA",
+  "procedimento": "Imunoistoquímica",
+  "status_tecnica": "Imunopatologia",
+  "status_final": "Microscopia",
+  "painel_anticorpos": [
+    "P63",
+    "S100",
+    "CK7",
+    "CK20",
+    "MART-1 (Melan A)",
+    "Cromogranina A"
+  ],
+  "macroscopista": "",
+  "modelo_parecer": "Exame realizado no material {original} do LAPP - Laboratório de Anatomia Patológica de Patos, no bloco {original}.",
+  "tempo_espera_ms": 15000,
+  "seletores": {
+    "busca_codigo": "input[placeholder*='Código' i], input[placeholder*='Barras' i]",
+    "menu_revisao_interna": "text=/Revis[aã]o Interna/i",
+    "botao_confirmar_modal": "[title*='onfirm' i], [title*='Salvar' i], button:has(.fa-check), .fa-check, .bi-check, [class*='check' i]",
+    "botao_mudar_status": "[title*='tatus' i], [title*='itua' i], [title*='Fluxo' i]",
+    "botao_salvar": "[title='Salvar' i], [title*='Salvar' i], .fa-save, .fa-floppy-disk, [class*='save' i]",
+    "botao_exames_anteriores": "[title*='nteriores' i], [title*='Hist' i]",
+    "modal_visivel": ".modal.show, .modal.in, [role='dialog']:visible, .ui-dialog:visible, .swal2-popup:visible, .modal:visible",
+    "secao_laminas_mais": "xpath=//*[normalize-space(text())='Lâminas']/following::*[contains(@class,'plus') or normalize-space(text())='+' or contains(@title,'dicionar') or contains(@title,'ncluir')][1]"
+  }
+}

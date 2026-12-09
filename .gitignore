@@ -1,0 +1,7 @@
+.env
+logs/
+resultado.csv
+.perfil_navegador/
+mapa_telas.json
+__pycache__/
+*.pdf
