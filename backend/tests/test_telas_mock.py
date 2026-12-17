@@ -9,7 +9,21 @@ import pytest
 from robo.aplis_telas import AplisTelas
 from robo.erros import ErroRobo
 
-CHROME = os.environ.get("CHROMIUM_PATH") or ("/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
+def _achar_chromium() -> str | None:
+    if os.environ.get("CHROMIUM_PATH"):
+        return os.environ["CHROMIUM_PATH"]
+    try:  # Chromium instalado por "playwright install chromium" (Windows, Mac, Linux)
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            caminho = p.chromium.executable_path
+        if caminho and Path(caminho).exists():
+            return caminho
+    except Exception:  # noqa: BLE001
+        pass
+    return "/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None
+
+
+CHROME = _achar_chromium()
 
 PAGINA = """<html><body>
 <input id="CodBarra" onkeydown="if(event.key==='Enter'){document.getElementById('req').value=this.value}">
