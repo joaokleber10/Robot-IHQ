@@ -12,8 +12,11 @@ de casos de origem em **PDF ou Excel**, com um painel web para conferir, acompan
 ## Segurança (leia antes de ligar)
 
 - **Modo padrão é simulação** (`ROBO_MODO=simulacao`): o robô não acessa o apLIS. Serve para treinar e testar o painel.
-- No **modo real** (`ROBO_MODO=real`) o robô **para antes de cada etapa que grava** no apLIS (criar a IHQ, mudar
-  status, salvar a Técnica) e só continua quando alguém clica em *Liberar gravação* no painel. Isso não pode ser desligado no modo real.
+- No **modo real** (`ROBO_MODO=real`) o robô processa a lista inteira **sozinho**, sem confirmação por caso.
+  Para calibrar ou acompanhar, ligue *Pedir confirmação antes de cada gravação* em Configurações (ou `ROBO_CONFIRMAR=1`
+  no `.env`): aí ele para antes de criar a IHQ, mudar status e salvar, e espera *Liberar gravação*.
+- O robô **pausa sozinho** em falha de login ou depois de vários casos seguidos com erro (padrão 3), e etapas que
+  gravam nunca são repetidas automaticamente. No modo real, guarda uma captura da tela depois de cada gravação.
 - Antes de criar uma IHQ, o robô procura se o caso de origem **já tem uma IHQ (726) aberta**. Se tiver, marca
   *Já existente* e não cria outra.
 - A API do apLIS é usada **só para leitura** (status e laudo). Comandos que gravam são bloqueados no código.
@@ -38,7 +41,7 @@ preencha `APLIS_USUARIO` e `APLIS_SENHA`, troque `ROBO_MODO=real` e rode `docker
 1. **Processar lista:** arraste o PDF ("Imunos a abrir") ou a planilha. Números 726 (IHQ já aberta) são ignorados,
    repetidos entram uma vez, e o painel mostra avisos do que foi descartado.
 2. **Conferir:** remova ou adicione casos e clique em *Iniciar*.
-3. **Acompanhar:** os casos andam um por um. Quando aparecer o cartão amarelo, confira e libere (ou recuse) a gravação.
+3. **Acompanhar:** os casos andam um por um. Se a confirmação estiver ligada, aparece um cartão amarelo para liberar (ou recusar) cada gravação.
 4. Casos com mais de uma topografia no laudo ficam **Pendentes**: abra o caso, escolha a topografia e ele volta para a fila.
 5. No fim, baixe o **relatório CSV** e, se houver erros, use *Reprocessar erros*. O robô retoma da última etapa concluída.
 

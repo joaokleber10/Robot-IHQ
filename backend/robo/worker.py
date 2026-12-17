@@ -3,8 +3,12 @@
 Estado de tudo fica no SQLite, então o worker pode ser reiniciado a qualquer
 momento e retoma da última etapa concluída (RF-11).
 
-Etapas que gravam no apLIS só rodam depois de alguém confirmar no painel.
-No modo real isso é obrigatório e não pode ser desligado.
+Por padrão o robô roda sozinho, do início ao fim da lista. Com
+"confirmar_gravacoes" ligado no painel (ou ROBO_CONFIRMAR=1 no servidor), ele
+para antes de cada etapa que grava no apLIS e espera alguém liberar.
+Proteções do modo automático: checagem de IHQ já existente antes de criar,
+etapas que gravam nunca são repetidas sozinhas, e a execução pausa depois de
+N casos seguidos com erro.
 """
 from __future__ import annotations
 
@@ -33,10 +37,10 @@ PENDENTES = (StatusCaso.executando, StatusCaso.aguardando_confirmacao, StatusCas
 
 
 class Worker:
-    def __init__(self, settings: Settings, fabrica: Callable[[dict], Executor], confirmar_gravacoes: bool = True):
+    def __init__(self, settings: Settings, fabrica: Callable[[dict], Executor], forcar_confirmacao: bool = False):
         self.s = settings
         self.fabrica = fabrica
-        self.confirmar = confirmar_gravacoes or settings.robo_modo == "real"
+        self.forcar_confirmacao = forcar_confirmacao  # ROBO_CONFIRMAR=1 no servidor vale acima do painel
         self.executor: Executor | None = None
         self._execucao_executor: int | None = None
         self._ultima_limpeza = 0.0
@@ -177,7 +181,7 @@ class Worker:
             return self._passo(session, ex, caso)
 
     def rodar(self, intervalo: float = 1.0) -> None:  # pragma: no cover - laço infinito
-        log.info("Worker iniciado (modo %s, confirmação %s)", self.s.robo_modo, "ligada" if self.confirmar else "desligada")
+        log.info("Worker iniciado (modo %s%s)", self.s.robo_modo, ", confirmação forçada" if self.forcar_confirmacao else "")
         while True:
             try:
                 if not self.ciclo():
@@ -195,8 +199,10 @@ class Worker:
             self._finalizar(session, caso, StatusCaso.ok)
             return True
         info = ETAPAS[etapa]
+        cfg = carregar_config()
+        confirmar = self.forcar_confirmacao or bool(cfg.get("confirmar_gravacoes", False))
         liberada = caso.aguardando_etapa == etapa and caso.status == StatusCaso.executando
-        if info.grava and self.confirmar and not liberada:
+        if info.grava and confirmar and not liberada:
             return self._pedir_confirmacao(session, ex, caso, etapa)
 
         caso.status, caso.atualizado_em = StatusCaso.executando, agora()
@@ -204,22 +210,25 @@ class Worker:
         session.add(caso)
         session.add(ev)
         session.commit()
-        cfg = carregar_config()
         try:
             exe = self._garantir_executor(ex)
             fim = self._executar(exe, cfg, caso, etapa)
         except ErroRobo as e:
             self._falha(session, ex, caso, ev, etapa, e, int(cfg.get("max_tentativas", 2)))
+            self._pausar_se_erros_seguidos(session, ex, int(cfg.get("pausar_apos_erros_seguidos", 3)))
             return True
         except Exception as e:  # noqa: BLE001
             log.exception("Erro inesperado no caso %s", caso.original)
             self._falha(session, ex, caso, ev, etapa, ErroRobo("interno", f"{type(e).__name__}: {e}"), 0)
+            self._pausar_se_erros_seguidos(session, ex, int(cfg.get("pausar_apos_erros_seguidos", 3)))
             return True
 
         if etapa == PREENCHER:
             self._formulario_de = caso.id
         elif etapa == SALVAR:
             self._formulario_de = None
+        if info.grava:  # registro da tela depois de gravar (só no modo real)
+            ev.captura_path = self._captura(caso, etapa, "depois")
         ev.resultado, ev.fim, ev.mensagem = "ok", agora(), fim.get("mensagem")
         caso.aguardando_etapa, caso.tentativas = None, 0
         caso.etapa_atual = etapa - 1 if fim.get("final") == StatusCaso.pendente else etapa
@@ -333,6 +342,21 @@ class Worker:
             session.commit()
         if repetir:
             time.sleep(min(2 ** caso.tentativas, 30) if self.s.robo_modo == "real" else 0)
+
+    def _pausar_se_erros_seguidos(self, session: Session, ex: Execucao, limite: int) -> None:
+        """Se os últimos `limite` casos terminados deram erro, pausa: provavelmente é a tela, não o caso."""
+        if limite <= 0:
+            return
+        terminados = [c for c in sv.casos_da_execucao(session, ex.id)
+                      if c.status in (StatusCaso.ok, StatusCaso.erro, StatusCaso.pendente, StatusCaso.ja_existente)]
+        ultimos = sorted(terminados, key=lambda c: c.atualizado_em)[-limite:]
+        if len(ultimos) == limite and all(c.status == StatusCaso.erro for c in ultimos):
+            session.refresh(ex)
+            if ex.status == StatusExecucao.executando:
+                ex.status = StatusExecucao.pausada
+                session.add(ex)
+                session.commit()
+                self._log(ex.id, evento="pausa_automatica", motivo=f"{limite} casos seguidos com erro")
 
     def _finalizar(self, session: Session, caso: Caso, status: StatusCaso, msg: str | None = None) -> None:
         caso.status, caso.aguardando_etapa, caso.atualizado_em = status, None, agora()

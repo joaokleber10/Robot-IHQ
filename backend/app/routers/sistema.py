@@ -43,14 +43,14 @@ def etapas(_: Usuario = Depends(usuario_atual)):
 @router.get("/config", response_model=ConfigEditavel)
 def ler_config(_: Usuario = Depends(usuario_atual)):
     cfg = carregar_config()
-    return ConfigEditavel(**{k: cfg[k] for k in CHAVES_EDITAVEIS})
+    return ConfigEditavel(**{k: cfg[k] for k in CHAVES_EDITAVEIS if k in cfg})
 
 
 @router.put("/config", response_model=ConfigEditavel)
 def gravar_config(dados: ConfigEditavel, _: Usuario = Depends(exigir_admin)):
     """RF-25: só administrador altera painel de anticorpos e parâmetros. Vale para as próximas execuções."""
     cfg = salvar_config_editavel(dados.model_dump())
-    return ConfigEditavel(**{k: cfg[k] for k in CHAVES_EDITAVEIS})
+    return ConfigEditavel(**{k: cfg[k] for k in CHAVES_EDITAVEIS if k in cfg})
 
 
 @router.get("/stream")

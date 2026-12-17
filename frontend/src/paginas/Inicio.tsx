@@ -60,10 +60,10 @@ export default function Inicio() {
           <div className="sobretitulo">Robô IHQ</div>
           <h1>Imuno-histoquímica do dia</h1>
           <p className="sub">Envie a lista de casos de origem (PDF ou Excel). Você confere a lista, inicia, e o robô leva
-            cada caso da Admissão até a Microscopia, pedindo sua confirmação antes de gravar no apLIS.</p>
+            cada caso da Admissão até a Microscopia sozinho.</p>
         </div>
         {saude && <div className={`faixa-modo ${saude.modo}`}>
-          {saude.modo === 'real' ? 'Modo real: grava no apLIS após sua confirmação' : 'Modo simulação: o apLIS não é acessado'}
+          {saude.modo === 'real' ? 'Modo real: grava no apLIS' : 'Modo simulação: o apLIS não é acessado'}
         </div>}
       </div>
 
@@ -102,7 +102,7 @@ export default function Inicio() {
             <li>Para cada caso, confere no apLIS se já existe IHQ aberta. Se existir, não cria outra.</li>
             <li>Lê o patologista e a topografia do laudo de origem. Se houver mais de uma topografia, o caso fica pendente
               para você escolher.</li>
-            <li>Antes de criar a IHQ, mudar status ou salvar, ele para e espera você liberar no painel.</li>
+            <li>Se vários casos seguidos derem erro, ele pausa sozinho para não repetir um problema na lista toda.</li>
             <li>No fim, baixe o relatório com o que deu certo, os pendentes e os erros.</li>
           </ol>
         </section>

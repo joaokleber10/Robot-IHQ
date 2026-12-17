@@ -33,6 +33,9 @@ export interface ExecucaoDetalhe extends Execucao { casos: Caso[]; avisos: strin
 
 export interface Etapa { indice: number; nome: string; tela: string; grava: boolean }
 
-export interface Config { painel_anticorpos: string[]; modelo_parecer: string; tempo_espera_ms: number; max_tentativas: number }
+export interface Config {
+  painel_anticorpos: string[]; modelo_parecer: string; tempo_espera_ms: number; max_tentativas: number
+  confirmar_gravacoes: boolean; pausar_apos_erros_seguidos: number
+}
 
 export interface Saude { ok: boolean; modo: string; worker_online: boolean; worker_ultimo_sinal_s: number | null }

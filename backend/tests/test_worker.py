@@ -63,7 +63,7 @@ def espiao():
 
 
 def worker(espiao, confirmar=True):
-    return Worker(get_settings(), lambda cfg: espiao, confirmar_gravacoes=confirmar)
+    return Worker(get_settings(), lambda cfg: espiao, forcar_confirmacao=confirmar)
 
 
 def test_nada_e_gravado_sem_confirmacao(espiao):
@@ -165,10 +165,43 @@ def test_cancelar(espiao):
     assert all(c.status == StatusCaso.cancelado for c in casos(ex_id).values())
 
 
-def test_modo_real_sempre_exige_confirmacao(monkeypatch, espiao):
-    monkeypatch.setenv("ROBO_MODO", "real")
-    w = Worker(get_settings(), lambda cfg: espiao, confirmar_gravacoes=False)
-    assert w.confirmar is True
+def test_automatico_por_padrao_roda_a_lista_sem_parar(espiao):
+    ex_id = nova_execucao("126-10001", "126-10002", "126-10010")
+    w = worker(espiao, confirmar=False)
+    for _ in range(100):
+        w.ciclo()
+        cs = casos(ex_id)
+        assert all(c.status != StatusCaso.aguardando_confirmacao for c in cs.values())
+        with Session(get_engine()) as s:
+            if s.get(Execucao, ex_id).status == StatusExecucao.concluida:
+                break
+    cs = casos(ex_id)
+    assert cs["126-10001"].status == StatusCaso.ok and cs["126-10002"].status == StatusCaso.ok
+    assert cs["126-10010"].status == StatusCaso.ja_existente
+    assert espiao.chamadas.count("criar_ihq") == 2
+
+
+def test_confirmacao_ligada_no_painel(espiao):
+    from app.config import carregar_config, salvar_config_editavel
+    carregar_config()
+    salvar_config_editavel({"confirmar_gravacoes": True})
+    ex_id = nova_execucao("126-10001")
+    w = worker(espiao, confirmar=False)
+    for _ in range(10):
+        w.ciclo()
+    assert casos(ex_id)["126-10001"].status == StatusCaso.aguardando_confirmacao
+
+
+def test_pausa_depois_de_erros_seguidos(espiao):
+    ex_id = nova_execucao("126-10009", "126-10019", "126-10029", "126-10001")
+    w = worker(espiao, confirmar=False)
+    for _ in range(30):
+        w.ciclo()
+    with Session(get_engine()) as s:
+        assert s.get(Execucao, ex_id).status == StatusExecucao.pausada
+    cs = casos(ex_id)
+    assert cs["126-10001"].status == StatusCaso.na_fila  # não seguiu depois da pausa
+    assert "criar_ihq" not in espiao.chamadas
 
 
 def test_etapas_que_gravam():

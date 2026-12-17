@@ -15,7 +15,8 @@ RAIZ = Path(__file__).resolve().parents[1]  # pasta backend/
 CONFIG_PADRAO = RAIZ / "config.padrao.json"
 
 # Chaves do config.json que o painel pode alterar (RF-25). O resto só pelo arquivo.
-CHAVES_EDITAVEIS = {"painel_anticorpos", "modelo_parecer", "tempo_espera_ms", "max_tentativas"}
+CHAVES_EDITAVEIS = {"painel_anticorpos", "modelo_parecer", "tempo_espera_ms", "max_tentativas",
+                    "confirmar_gravacoes", "pausar_apos_erros_seguidos"}
 
 _lock = threading.Lock()
 

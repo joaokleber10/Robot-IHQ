@@ -94,6 +94,16 @@ export default function Configuracao() {
                 onChange={(e) => setCfg({ ...cfg, max_tentativas: Number(e.target.value) })} />
             </label>
           </div>
+          <label className="pequeno" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={cfg.confirmar_gravacoes} disabled={!admin}
+              onChange={(e) => setCfg({ ...cfg, confirmar_gravacoes: e.target.checked })} />
+            <span><strong>Pedir confirmação antes de cada gravação no apLIS.</strong> Desligado, o robô processa a lista
+              inteira sozinho. Ligue durante a calibração ou para acompanhar casos específicos.</span>
+          </label>
+          <label className="campo">Pausar depois de quantos casos seguidos com erro (0 = nunca)
+            <input type="number" min={0} max={50} value={cfg.pausar_apos_erros_seguidos} disabled={!admin}
+              onChange={(e) => setCfg({ ...cfg, pausar_apos_erros_seguidos: Number(e.target.value) })} />
+          </label>
           {admin && <div className="acoes"><button className="botao primario">Salvar configurações</button></div>}
         </section>
       </form>
