@@ -1,0 +1,380 @@
+"""Executor real: lê pela API (somente leitura) e opera as telas do apLIS com Playwright.
+
+SEGURANÇA
+- Só é usado com ROBO_MODO=real. O worker pede confirmação no painel antes de
+  cada etapa que grava (criar IHQ, mudar status, salvar). Sem confirmação, nada é gravado.
+- Os seletores ficam no config.json e PRECISAM ser calibrados com o João
+  acompanhando, numa requisição de teste, antes do uso em casos reais.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import unicodedata
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from app.aplis_client import AplisClient, AplisErro
+from app.laudo import DadosLaudo, extrair
+
+from .erros import ErroRobo
+
+log = logging.getLogger("robo_ihq.telas")
+FECHAR = "[class*='close' i], [title*='echar' i], .fa-times, .fa-xmark"
+SUGESTOES = ("li:visible, .dropdown-item:visible, .ui-menu-item:visible, [role='option']:visible, "
+             ".autocomplete-suggestion:visible, .tt-suggestion:visible")
+
+
+def sem_acento(s: str | None) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def xpath_literal(s: str) -> str:
+    if "'" not in s:
+        return f"'{s}'"
+    if '"' not in s:
+        return f'"{s}"'
+    return "concat(" + ", \"'\", ".join(f"'{p}'" for p in s.split("'")) + ")"
+
+
+class AplisTelas:
+    real = True
+
+    def __init__(self, cfg: dict, usuario: str, senha: str, perfil_dir: Path, headless: bool = True,
+                 executavel: str | None = None):
+        if not usuario or not senha:
+            raise ErroRobo("login", "APLIS_USUARIO e APLIS_SENHA não estão configurados no .env do servidor.")
+        self.cfg, self.sel = cfg, cfg["seletores"]
+        self.espera = int(cfg.get("tempo_espera_ms", 15000))
+        self._usuario, self._senha = usuario, senha
+        self._perfil, self._headless, self._exe = perfil_dir, headless, executavel
+        self._pw = self._ctx = self.page = None
+        self._api: AplisClient | None = None
+        self._aberta: tuple[str, str] | None = None  # (área, requisição) aberta na tela
+
+    # ------------------------------------------------------------------ ciclo de vida
+
+    def abrir(self) -> None:
+        from playwright.sync_api import sync_playwright
+        self._api = AplisClient(self.cfg["base_url"], self._usuario, self._senha)
+        self._perfil.mkdir(parents=True, exist_ok=True)
+        self._pw = sync_playwright().start()
+        self._ctx = self._pw.chromium.launch_persistent_context(
+            str(self._perfil), headless=self._headless, executable_path=self._exe,
+            locale="pt-BR", timezone_id="America/Fortaleza", viewport={"width": 1440, "height": 900})
+        self._ctx.set_default_timeout(self.espera)
+        self.page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()
+        self._login()
+
+    def fechar(self) -> None:
+        for fn in (lambda: self._api and self._api.close(), lambda: self._ctx and self._ctx.close(),
+                   lambda: self._pw and self._pw.stop()):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                pass
+        self._pw = self._ctx = self.page = self._api = None
+        self._aberta = None
+
+    def capturar(self, destino: Path) -> bool:
+        if not self.page:
+            return False
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=str(destino), full_page=False)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    # ------------------------------------------------------------------ leitura pela API
+
+    def _chamar_api(self, fn, *args):
+        try:
+            return fn(*args)
+        except AplisErro as e:
+            if e.codigo == 401:
+                raise ErroRobo("login", str(e)) from e
+            raise ErroRobo("aplis", str(e), transitorio=e.transitorio) from e
+
+    def validar_origem(self, original: str) -> None:
+        try:
+            self._api.status(original)
+        except AplisErro as e:
+            if e.codigo == 401:
+                raise ErroRobo("login", str(e)) from e
+            if e.transitorio:
+                raise ErroRobo("aplis", str(e), transitorio=True) from e
+            raise ErroRobo("nao_encontrado", f"{original}: {e}") from e
+
+    def ler_laudo(self, original: str) -> DadosLaudo:
+        return extrair(self._chamar_api(self._api.resultado, original))
+
+    def status_atual(self, ihq: str) -> str:
+        dat = self._chamar_api(self._api.status, ihq)
+        return json.dumps(dat, ensure_ascii=False)  # o worker procura o nome do status no texto (calibrar)
+
+    # ------------------------------------------------------------------ utilidades de tela
+
+    def _esperar(self) -> None:
+        from playwright.sync_api import TimeoutError as PWTimeout
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=self.espera)
+        except PWTimeout:
+            pass
+        try:
+            self.page.get_by_text("Aguarde", exact=False).first.wait_for(state="hidden", timeout=self.espera)
+        except PWTimeout:
+            raise ErroRobo("tempo", "O apLIS ficou em \"Aguarde...\" além do tempo limite.", transitorio=True)
+
+    def _au(self) -> str:
+        return parse_qs(urlparse(self.page.url).query).get("au", [""])[0]
+
+    def _area(self, area: str) -> None:
+        url = f"{self.cfg['base_url']}/areas/{area}/inicio.php" + (f"?au={self._au()}" if self._au() else "")
+        self.page.goto(url)
+        self._esperar()
+        self._aberta = None
+
+    def _modal(self):
+        loc = self.page.locator(self.sel["modal_visivel"])
+        for i in range(loc.count() - 1, -1, -1):
+            try:
+                if loc.nth(i).is_visible():
+                    return loc.nth(i)
+            except Exception:  # noqa: BLE001
+                continue
+        return None
+
+    def _fechar_modal(self, m) -> None:
+        try:
+            m.locator(FECHAR).first.click(timeout=3000)
+        except Exception:  # noqa: BLE001
+            self.page.keyboard.press("Escape")
+        self.page.wait_for_timeout(400)
+
+    def _fechar_avisos(self) -> None:
+        for _ in range(3):
+            m = self._modal()
+            if not m:
+                return
+            txt = sem_acento(m.inner_text())
+            if not re.search(r"nao esta em um status|aberta recentemente|atencao|aviso", txt):
+                return
+            self._confirmar(m)
+            self.page.wait_for_timeout(500)
+
+    def _campo(self, rotulo: str, escopo=None):
+        lit = xpath_literal(rotulo)
+        xp = (f"xpath=.//*[not(self::script) and not(self::style) and (normalize-space(text())={lit} or "
+              f"starts-with(normalize-space(text()), {lit}))]/following::*[(self::input and not(@type='hidden') and "
+              f"not(@type='radio') and not(@type='checkbox') and not(@type='button')) or self::select or "
+              f"self::textarea or @contenteditable='true'][1]")
+        loc = (escopo or self.page).locator(xp).first
+        try:
+            loc.wait_for(state="attached", timeout=self.espera)
+        except Exception as e:  # noqa: BLE001
+            raise ErroRobo("tela", f"Campo \"{rotulo}\" não encontrado na tela.") from e
+        return loc
+
+    def _valor(self, campo) -> str:
+        try:
+            return campo.input_value().strip()
+        except Exception:  # noqa: BLE001
+            return (campo.inner_text() or "").strip()
+
+    def _confirmar(self, escopo=None) -> None:
+        base = escopo or self._modal() or self.page
+        cands = base.locator(self.sel["botao_confirmar_modal"])
+        for i in range(cands.count() - 1, -1, -1):
+            try:
+                if cands.nth(i).is_visible():
+                    cands.nth(i).click()
+                    self._esperar()
+                    return
+            except ErroRobo:
+                raise
+            except Exception:  # noqa: BLE001
+                continue
+        raise ErroRobo("tela", "Botão de confirmar (V) não encontrado no modal.")
+
+    def _icone(self, chave: str) -> None:
+        loc = self.page.locator(self.sel[chave])
+        for i in range(loc.count()):
+            try:
+                if loc.nth(i).is_visible():
+                    loc.nth(i).click()
+                    self._esperar()
+                    return
+            except ErroRobo:
+                raise
+            except Exception:  # noqa: BLE001
+                continue
+        raise ErroRobo("tela", f"Botão \"{chave}\" não encontrado (calibrar seletor no config.json).")
+
+    def _auto(self, campo, texto: str, escolher: str | None = None) -> None:
+        alvo = sem_acento(escolher or texto)
+        campo.click()
+        try:
+            campo.fill("")
+        except Exception:  # noqa: BLE001
+            pass
+        campo.type(texto, delay=60)
+        self.page.wait_for_timeout(900)
+        opcoes = self.page.locator(SUGESTOES)
+        for i in range(min(opcoes.count(), 50)):
+            try:
+                t = sem_acento(opcoes.nth(i).inner_text())
+            except Exception:  # noqa: BLE001
+                continue
+            if t == alvo or t.startswith(alvo) or alvo in t:
+                opcoes.nth(i).click()
+                self.page.wait_for_timeout(400)
+                return
+        raise ErroRobo("tela", f"Opção \"{escolher or texto}\" não apareceu na lista de sugestões.")
+
+    def _select(self, campo, texto: str) -> None:
+        if campo.evaluate("e => e.tagName.toLowerCase()") != "select":
+            self._auto(campo, texto)
+            return
+        opcoes = campo.evaluate("e => Array.from(e.options).map(o => o.label || o.text)")
+        alvo = next((o for o in opcoes if sem_acento(o) == sem_acento(texto)), None) or \
+            next((o for o in opcoes if sem_acento(texto) in sem_acento(o)), None)
+        if not alvo:
+            raise ErroRobo("tela", f"Opção \"{texto}\" não existe na lista.")
+        campo.select_option(label=alvo)
+
+    def _abrir(self, area: str, codigo: str) -> None:
+        if self._aberta == (area, codigo):
+            return
+        self._area(area)
+        busca = self.page.locator(self.sel["busca_codigo"]).first
+        busca.wait_for(state="visible", timeout=self.espera)
+        busca.fill(codigo)
+        busca.press("Enter")
+        self._esperar()
+        self.page.wait_for_timeout(800)
+        self._fechar_avisos()
+        if sem_acento(self._valor(self._campo("Requisição"))) != sem_acento(codigo):
+            raise ErroRobo("nao_encontrado", f"A requisição {codigo} não abriu na tela de {area}.")
+        self._aberta = (area, codigo)
+
+    def _login(self) -> None:
+        self.page.goto(self.cfg["base_url"])
+        self._esperar()
+        if "/areas/" in self.page.url:
+            return
+        senha = self.page.locator("input[type='password']:visible").first
+        if not senha.count():
+            raise ErroRobo("login", "Tela de login do apLIS não reconhecida.")
+        self.page.locator("xpath=(//input[(@type='text' or @type='email' or not(@type)) and not(@type='hidden')])[1]").first.fill(self._usuario)
+        senha.fill(self._senha)
+        senha.press("Enter")
+        try:
+            self.page.wait_for_url(re.compile(r".*/areas/.*"), timeout=60000)
+        except Exception as e:  # noqa: BLE001
+            raise ErroRobo("login", "Login no apLIS não concluiu (usuário, senha ou bloqueio).") from e
+        self._esperar()
+
+    # ------------------------------------------------------------------ etapas
+
+    def buscar_ihq_existente(self, original: str) -> str | None:
+        """Procura uma IHQ já aberta para o caso de origem (RF-06).
+
+        A calibrar com o João: hoje lê o texto da tela de Admissão do original e do
+        modal de Revisão Interna, procurando um número com o prefixo da IHQ.
+        """
+        prefixo = re.escape(self.cfg.get("prefixo_ihq", "726"))
+        padrao = re.compile(rf"\b{prefixo}-\d{{4,6}}\b")
+        self._abrir("admissao", original)
+        achado = padrao.search(self.page.inner_text("body"))
+        if achado:
+            return achado.group(0)
+        self.page.locator(self.sel["menu_revisao_interna"]).first.click()
+        self.page.wait_for_timeout(1000)
+        m = self._modal()
+        if not m:
+            raise ErroRobo("tela", "Modal \"Revisão Interna / Exame Complementar\" não abriu.")
+        achado = padrao.search(m.inner_text())
+        self._fechar_modal(m)
+        return achado.group(0) if achado else None
+
+    def criar_ihq(self, original: str) -> str:
+        self._abrir("admissao", original)
+        self.page.locator(self.sel["menu_revisao_interna"]).first.click()
+        self.page.wait_for_timeout(800)
+        m = self._modal()
+        if not m:
+            raise ErroRobo("tela", "Modal \"Revisão Interna / Exame Complementar\" não abriu.")
+        exame = self._campo("Exame", escopo=m)
+        self._auto(exame, self.cfg["codigo_exame_ihq"], escolher=self.cfg["nome_exame_ihq"])
+        if sem_acento(self.cfg["nome_exame_ihq"]) not in sem_acento(self._valor(exame)):
+            raise ErroRobo("tela", f"O exame não ficou como {self.cfg['nome_exame_ihq']}.")
+        self._confirmar(m)
+        destino = ""
+        for _ in range(30):
+            m = self._modal()
+            if m:
+                try:
+                    destino = self._valor(self._campo("Requisição Destino", escopo=m))
+                except ErroRobo:
+                    destino = ""
+            if re.fullmatch(r"\d{3}-\d{4,6}", destino or ""):
+                break
+            self.page.wait_for_timeout(500)
+        else:
+            raise ErroRobo("tela", "A IHQ pode ter sido criada, mas não consegui ler o número. Confira no apLIS antes de reprocessar.")
+        if m:
+            self._fechar_modal(m)
+        self._aberta = None
+        return destino
+
+    def mudar_status(self, ihq: str, para: str) -> None:
+        self._abrir("tecnica", ihq)
+        self._icone("botao_mudar_status")
+        m = self._modal()
+        if not m or "status" not in sem_acento(m.inner_text()):
+            raise ErroRobo("tela", "Modal \"Mudança de Status\" não abriu.")
+        self._select(self._campo("Para", escopo=m), para)
+        self._confirmar(m)
+        self.page.wait_for_timeout(800)
+        self._fechar_avisos()
+
+    def preencher_tecnica(self, ihq: str, original: str, supervisor: str, topografia: str) -> None:
+        self._aberta = None  # recarrega a requisição para começar de um formulário limpo
+        self._abrir("tecnica", ihq)
+        if self.cfg.get("macroscopista"):
+            self._select(self._campo("Macroscopista"), self.cfg["macroscopista"])
+        self._select(self._campo("Patologista Supervisor"), supervisor)
+        proc = self._campo("Procedimento")
+        if sem_acento(self.cfg["procedimento"]) not in sem_acento(self._valor(proc)):
+            self._auto(proc, self.cfg["procedimento"])
+            self.page.wait_for_timeout(1200)
+        self._auto(self._campo("1ª Topografia"), topografia.capitalize(), escolher=topografia)
+        parecer = self._campo("Parecer Macroscópico")
+        atual = self._valor(parecer)
+        texto = atual.replace("[x]", original) if "[x]" in atual else self.cfg["modelo_parecer"].format(original=original)
+        parecer.click()
+        self.page.keyboard.press("Control+A")
+        self.page.keyboard.type(texto)
+
+    def incluir_laminas(self, ihq: str, anticorpos: list[str]) -> None:
+        for ac in anticorpos:
+            self.page.locator(self.sel["secao_laminas_mais"]).first.click()
+            self.page.wait_for_timeout(600)
+            m = self._modal()
+            if not m or "lamina" not in sem_acento(m.inner_text()):
+                raise ErroRobo("tela", "Modal \"Detalhes da Lâmina\" não abriu.")
+            m.get_by_text("Anticorpo", exact=True).first.click()
+            caixa = m.locator("xpath=.//*[normalize-space(text())='Anticorpo']/following::input"
+                              "[not(@type='radio') and not(@type='hidden')][1]").first
+            self._auto(caixa, ac)
+            if sem_acento(ac) not in sem_acento(self._valor(caixa)):
+                raise ErroRobo("dado_ausente", f"Anticorpo \"{ac}\" não encontrado no cadastro do apLIS.")
+            self._confirmar(m)
+            self.page.wait_for_timeout(500)
+
+    def salvar_tecnica(self, ihq: str) -> None:
+        self._icone("botao_salvar")
+        self.page.wait_for_timeout(1000)
+        self._fechar_avisos()

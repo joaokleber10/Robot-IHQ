@@ -1,7 +1,30 @@
+# Segredos
 .env
+*.env
+!.env.exemplo
+
+# Dados de pacientes e do robô: nunca versionar
+dados/
 logs/
-resultado.csv
+perfil_navegador/
 .perfil_navegador/
+capturas/
+*.db
+*.db-*
 mapa_telas.json
-__pycache__/
+resultado.csv
 *.pdf
+*.xlsx
+*.xlsm
+*.csv
+!casos_exemplo.csv
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Frontend
+node_modules/
+dist/

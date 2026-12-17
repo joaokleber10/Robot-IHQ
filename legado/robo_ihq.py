@@ -11,10 +11,10 @@ Fluxo (igual ao vídeo do passo a passo):
 
 Uso:
   python robo_ihq.py --pdf lista_do_dia.pdf          (lê os números dos casos no PDF)
-  python robo_ihq.py --original 126-3385
-  python robo_ihq.py --original 126-3385 --anticorpos "P63,S100,CK7"   (troca o painel padrão)
+  python robo_ihq.py --original 126-10001
+  python robo_ihq.py --original 126-10001 --anticorpos "P63,S100,CK7"   (troca o painel padrão)
   python robo_ihq.py --lote casos.csv
-  python robo_ihq.py --mapear 126-3385 --ihq 726-5062   (só lê as telas e gera mapa_telas.json, não grava nada)
+  python robo_ihq.py --mapear 126-10001 --ihq 726-4001   (só lê as telas e gera mapa_telas.json, não grava nada)
 
 Opções úteis:
   --passo-a-passo   pausa antes de cada ação que grava algo no apLIS
@@ -523,7 +523,7 @@ def ler_lote(caminho):
 
 
 def ler_pdf(caminho):
-    """Lê os números das requisições de origem (ex. 126-3385) em um PDF, na ordem em que aparecem."""
+    """Lê os números das requisições de origem (ex. 126-10001) em um PDF, na ordem em que aparecem."""
     try:
         from pypdf import PdfReader
     except ImportError:
@@ -536,7 +536,7 @@ def ler_pdf(caminho):
             vistos.add(cod)
             numeros.append(cod)
     if not numeros:
-        raise SystemExit(f"Nenhum número de requisição (formato 126-3385) encontrado em {caminho}. "
+        raise SystemExit(f"Nenhum número de requisição (formato 126-10001) encontrado em {caminho}. "
                          "Se o PDF for uma imagem escaneada, ele precisa de OCR antes.")
     return numeros
 
@@ -561,7 +561,7 @@ def main():
     ap = argparse.ArgumentParser(description="Robô IHQ apLIS: Admissão até Microscopia")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pdf", help="PDF com os números das requisições de origem")
-    g.add_argument("--original", help="requisição de origem, ex. 126-3385")
+    g.add_argument("--original", help="requisição de origem, ex. 126-10001")
     g.add_argument("--lote", help="CSV com colunas original;anticorpos[;topografia;supervisor]")
     g.add_argument("--mapear", metavar="ORIGINAL", help="só lê as telas e gera mapa_telas.json")
     ap.add_argument("--anticorpos", help="troca o painel padrão do config.json; lista separada por vírgula")

@@ -1,63 +1,68 @@
-# Robô IHQ (apLIS)
+# Robô IHQ (apLIS) · v1.2
 
-Leva um caso de imuno-histoquímica da **Admissão** até a **Microscopia** no apLIS, repetindo o que é feito à mão:
+Leva casos de imuno-histoquímica da **Admissão** até a **Microscopia** no apLIS, a partir de uma lista
+de casos de origem em **PDF ou Excel**, com um painel web para conferir, acompanhar e liberar cada gravação.
 
-1. **Admissão:** abre a requisição de origem, vai em *Revisão Interna / Exame Complementar*, escolhe o exame 6 (Imunoistoquímica Interna) e confirma. Nasce a requisição 726-xxxx.
-2. **Técnica:** muda o status para *Imunopatologia*, preenche o patologista supervisor (o mesmo do caso de origem), o procedimento, a topografia (tirada do laudo de origem), o parecer macroscópico e uma lâmina por anticorpo. Depois salva e muda o status para *Microscopia*.
+| Parte | Pasta | O que faz |
+|---|---|---|
+| Painel | `frontend/` | React + Vite + TypeScript, servido pelo nginx |
+| API | `backend/app/` | FastAPI + SQLite (SQLModel, Alembic) |
+| Robô (worker) | `backend/robo/` | Lê a fila no banco e executa as etapas (Playwright) |
 
-## Instalação no Windows (uma vez só)
+## Segurança (leia antes de ligar)
 
-1. Instale o Python 3.11 ou mais novo em https://www.python.org/downloads/ e marque **"Add Python to PATH"**.
-2. Copie esta pasta `robo-ihq` para o computador, por exemplo `C:\robo-ihq`.
-3. Abra o **Prompt de Comando** nessa pasta e rode:
-   ```
-   pip install -r requirements.txt
-   python -m playwright install chromium
-   ```
-4. Copie `.env.exemplo` para `.env` e coloque o usuário e a senha do apLIS. Esse arquivo fica só no seu computador. Se preferir, deixe-o em branco: o robô abre a tela de login e espera você entrar.
+- **Modo padrão é simulação** (`ROBO_MODO=simulacao`): o robô não acessa o apLIS. Serve para treinar e testar o painel.
+- No **modo real** (`ROBO_MODO=real`) o robô **para antes de cada etapa que grava** no apLIS (criar a IHQ, mudar
+  status, salvar a Técnica) e só continua quando alguém clica em *Liberar gravação* no painel. Isso não pode ser desligado no modo real.
+- Antes de criar uma IHQ, o robô procura se o caso de origem **já tem uma IHQ (726) aberta**. Se tiver, marca
+  *Já existente* e não cria outra.
+- A API do apLIS é usada **só para leitura** (status e laudo). Comandos que gravam são bloqueados no código.
+- Usuário e senha do apLIS ficam só no `.env` do servidor. Nada de credenciais no código, no banco ou nos logs.
+- Banco, capturas de tela, logs e perfil do navegador ficam no volume `dados` e **nunca** vão para o Git. Capturas e logs
+  são apagados depois de `RETENCAO_DIAS` (padrão 90).
+- Os seletores das telas (`backend/config.padrao.json`) **precisam ser calibrados** com uma requisição de teste,
+  com o responsável acompanhando, antes do uso em casos reais.
 
-## Primeiro uso: mapear as telas (não grava nada)
+## Subir no servidor do laboratório (Docker)
 
-O robô foi escrito a partir do vídeo. Antes de usar de verdade, rode o mapeamento com um caso de origem e uma IHQ que já existe:
-
+```bash
+cp .env.exemplo .env        # preencha SESSION_SECRET, ADMIN_SENHA_INICIAL e PAINEL_PORTA
+docker compose up -d --build
 ```
-python robo_ihq.py --mapear 126-3385 --ihq 726-5062
-```
 
-Ele gera `mapa_telas.json` com a estrutura dos campos e botões. Não leva valores dos campos, e nomes em maiúsculas ficam ocultados. Mande esse arquivo para o Claude ajustar os seletores.
+Abra `http://IP_DO_SERVIDOR:8080` e entre com `ADMIN_USUARIO` / `ADMIN_SENHA_INICIAL`. Para operar o apLIS de verdade,
+preencha `APLIS_USUARIO` e `APLIS_SENHA`, troque `ROBO_MODO=real` e rode `docker compose up -d` de novo.
 
 ## Uso
 
-Lista do dia em PDF (o robô lê os números das requisições de origem, como `126-3385`, e faz um por um):
+1. **Processar lista:** arraste o PDF ("Imunos a abrir") ou a planilha. Números 726 (IHQ já aberta) são ignorados,
+   repetidos entram uma vez, e o painel mostra avisos do que foi descartado.
+2. **Conferir:** remova ou adicione casos e clique em *Iniciar*.
+3. **Acompanhar:** os casos andam um por um. Quando aparecer o cartão amarelo, confira e libere (ou recuse) a gravação.
+4. Casos com mais de uma topografia no laudo ficam **Pendentes**: abra o caso, escolha a topografia e ele volta para a fila.
+5. No fim, baixe o **relatório CSV** e, se houver erros, use *Reprocessar erros*. O robô retoma da última etapa concluída.
+
+Etapas de cada caso: validar origem e checar IHQ existente (API) → ler patologista e topografia do laudo (API) →
+criar IHQ (Admissão) → status Imunopatologia → preencher supervisor, procedimento, topografia e parecer →
+incluir uma lâmina por anticorpo → salvar → status Microscopia → conferir status (API).
+
+## Desenvolvimento
+
+```bash
+# backend
+cd backend && python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
+export SESSION_SECRET=$(python -c "import secrets;print(secrets.token_urlsafe(40))") ADMIN_SENHA_INICIAL=troque-esta
+alembic upgrade head
+uvicorn app.main:app --reload          # API em :8000 (docs em /api/v1/docs, só admin)
+python -m robo                         # worker (simulação)
+pytest
+
+# painel
+cd frontend && npm install && npm run dev   # :5173, com proxy de /api para :8000
+npm run lint && npm test && npm run build
 ```
-python robo_ihq.py --pdf lista_do_dia.pdf
-```
 
-Um caso só:
-```
-python robo_ihq.py --original 126-3385
-```
+No simulador, o último dígito do caso escolhe o caminho: `0` já tem IHQ, `7` tem duas topografias,
+`9` não existe no apLIS, os demais vão até a Microscopia.
 
-Todos os casos usam o **painel padrão** de anticorpos definido em `painel_anticorpos` no `config.json`. Para trocar o painel numa execução: `--anticorpos "P63,S100,CK7"`.
-
-Também aceita uma planilha CSV (veja `casos_exemplo.csv`; a coluna de anticorpos é opcional, separe com `|`):
-```
-python robo_ihq.py --lote casos.csv
-```
-
-Opções:
-- `--passo-a-passo`: pausa antes de cada gravação no apLIS (recomendado nos primeiros dias).
-- `--topografia "Mama esquerda"`: força a topografia quando o laudo de origem tem mais de uma.
-- `--supervisor "Nome"`: força o patologista supervisor.
-- `--invisivel`: roda sem mostrar a janela do navegador.
-
-## Resultados
-
-- `resultado.csv`: uma linha por caso, com o número da IHQ criada e o status (ok/erro). Um caso que já deu ok não é refeito se rodar o lote de novo.
-- `logs/`: log detalhado de cada execução e um print da tela quando algo dá errado.
-
-Atenção: `logs/`, `resultado.csv` e `.perfil_navegador/` têm dados de pacientes. Não compartilhe essas pastas.
-
-## Ajustes
-
-Os nomes de status, o código do exame, o modelo do parecer e os seletores das telas ficam em `config.json`.
+Requisitos completos: [docs/requisitos-robo-ihq.md](docs/requisitos-robo-ihq.md).
