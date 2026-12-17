@@ -46,3 +46,16 @@ def test_pdf_sem_numeros():
                                            ("126-33", None), ("12-3385", None), ("126-1234567", None)])
 def test_normalizar(entrada, saida):
     assert normalizar(entrada) == saida
+
+
+def test_virada_de_ano_127_e_727():
+    pdf = pdf_com_paginas([["126-17999 127-00012 127-00013", "726-4999 727-0001 526-1234"]])
+    res = ler_lista("lista.pdf", pdf)
+    assert [c.numero for c in res.casos] == ["126-17999", "127-00012", "127-00013"]
+    assert [i.numero for i in res.ihqs] == ["726-4999", "727-0001"]
+    assert [o.numero for o in res.outros] == ["526-1234"]
+
+
+def test_prefixo_do_ano():
+    from app.entrada import prefixo_do_ano
+    assert prefixo_do_ano("7", 2026) == "726" and prefixo_do_ano("1", 2027) == "127"

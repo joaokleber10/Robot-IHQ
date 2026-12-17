@@ -63,7 +63,7 @@ Lista de casos (PDF ou Excel)
 | RF-02 | Mostrar ao operador a lista extraída para conferência antes de iniciar (remover/adicionar casos). | Alta |
 | RF-03 | Aceitar também um caso avulso, digitado no painel. | Média |
 | RF-04 | Avisar o operador sobre números **duplicados** e números com **formato inválido**, indicando onde estão (página do PDF ou linha da planilha). Duplicados entram na fila uma única vez. | Alta |
-| RF-04a | Leitura do PDF pelo **texto** (sem OCR), independente da posição: o arquivo real não tem cabeçalho e traz os números em grade de 10 colunas, lidos coluna a coluna. Os números são classificados pelo prefixo: `126-` = caso de origem, entra na fila. Números `726-` são IHQs **já abertas** no apLIS (a 2ª página do PDF real traz esses números) e são **ignorados** sem gerar aviso. Qualquer outro prefixo é avisado. | Alta |
+| RF-04a | Leitura do PDF pelo **texto** (sem OCR), independente da posição: o arquivo real não tem cabeçalho e traz os números em grade de 10 colunas, lidos coluna a coluna. Os números são classificados pelo primeiro dígito, porque o prefixo muda a cada ano (126/726 em 2026, 127/727 em 2027): `1AA-` = caso de origem, entra na fila. Números `7AA-` são IHQs **já abertas** no apLIS (a 2ª página do PDF real traz esses números) e são **ignorados** sem gerar aviso. Qualquer outro prefixo é avisado. | Alta |
 | RF-04b | Leitura do Excel: primeira aba, todas as células de texto; mesma regra de padrão e prefixo do PDF, sem exigir cabeçalho nem coluna fixa. | Alta |
 | RF-04c | Mostrar no painel o total de casos de origem lidos e quantos números foram ignorados, para o operador conferir com o arquivo. | Média |
 

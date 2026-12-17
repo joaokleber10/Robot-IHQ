@@ -25,6 +25,7 @@ from sqlmodel import Session, select
 from app import servicos as sv
 from app.config import Settings, carregar_config
 from app.db import get_engine
+from app.entrada import prefixo_do_ano
 from app.etapas import (ADMISSAO, CONFERIR, ETAPAS, LAMINAS, LER_LAUDO, PREENCHER, SALVAR, STATUS_IMUNO,
                         STATUS_MICRO, VALIDAR, proxima_etapa)
 from app.models import Caso, Comando, Evento, Execucao, StatusCaso, StatusExecucao, TipoComando, agora
@@ -385,4 +386,4 @@ def fabrica_padrao(settings: Settings) -> Callable[[dict], Executor]:
         return real
     from .executor import Simulador
     espera = float(os.environ.get("SIMULACAO_ESPERA_S", "0.8"))
-    return lambda cfg: Simulador(espera_s=espera, prefixo_ihq=cfg.get("prefixo_ihq", "726"))
+    return lambda cfg: Simulador(espera_s=espera, prefixo_ihq=prefixo_do_ano(cfg.get("digito_ihq", "7"), agora().year))

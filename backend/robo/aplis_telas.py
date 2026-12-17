@@ -284,8 +284,9 @@ class AplisTelas:
         A calibrar com o João: hoje lê o texto da tela de Admissão do original e do
         modal de Revisão Interna, procurando um número com o prefixo da IHQ.
         """
-        prefixo = re.escape(self.cfg.get("prefixo_ihq", "726"))
-        padrao = re.compile(rf"\b{prefixo}-\d{{4,6}}\b")
+        # IHQ de qualquer ano (726, 727...): um caso de 2026 pode ter IHQ aberta em 2027
+        digito = re.escape(self.cfg.get("digito_ihq", "7"))
+        padrao = re.compile(rf"\b{digito}\d{{2}}-\d{{4,6}}\b")
         self._abrir("admissao", original)
         achado = padrao.search(self.page.inner_text("body"))
         if achado:

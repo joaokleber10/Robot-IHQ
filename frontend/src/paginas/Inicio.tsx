@@ -85,7 +85,7 @@ export default function Inicio() {
             <strong>{enviando ? 'Lendo arquivo…' : 'Arraste o PDF ou a planilha aqui'}</strong>
             ou clique para escolher. Até 10 MB.
           </label>
-          <p className="pequeno">Números com prefixo 726 (IHQ já aberta) são ignorados. Casos repetidos entram uma vez.</p>
+          <p className="pequeno">Números de IHQ (726, 727...) são ignorados. Casos repetidos entram uma vez.</p>
           <form className="linha-form" onSubmit={casoAvulso} style={{ marginTop: 18 }}>
             <label className="campo">Ou um caso só
               <input className="mono" placeholder="126-12345" value={avulso} onChange={(e) => setAvulso(e.target.value)} />

@@ -1,3 +1,4 @@
+import re
 import json
 
 import pytest
@@ -81,7 +82,7 @@ def test_fluxo_completo_com_confirmacoes(espiao):
     confirmar_tudo(worker(espiao), ex_id)
     cs = casos(ex_id)
     assert all(c.status == StatusCaso.ok for c in cs.values())
-    assert all(c.ihq_criada.startswith("726-") for c in cs.values())
+    assert all(re.match(r"^7\d{2}-\d+$", c.ihq_criada) for c in cs.values())
     assert cs["126-10001"].topografia == "Pele"
     assert espiao.chamadas.count("criar_ihq") == 2
     with Session(get_engine()) as s:
@@ -94,7 +95,7 @@ def test_caso_que_ja_tem_ihq_nao_cria_outra(espiao):
     ex_id = nova_execucao("126-10010")  # simulador: final 0 = já tem IHQ no apLIS
     confirmar_tudo(worker(espiao), ex_id)
     c = casos(ex_id)["126-10010"]
-    assert c.status == StatusCaso.ja_existente and c.ihq_criada.startswith("726-")
+    assert c.status == StatusCaso.ja_existente and re.match(r"^7\d{2}-\d+$", c.ihq_criada)
     assert "criar_ihq" not in espiao.chamadas
 
 
