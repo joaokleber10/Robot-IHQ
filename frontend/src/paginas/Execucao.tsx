@@ -68,7 +68,7 @@ export default function ExecucaoPagina() {
       {ativa && saude && !saude.worker_online && (
         <div className="aviso erro">O robô está sem sinal. Verifique se o serviço "robo" está rodando no servidor.</div>
       )}
-      {ex.status === 'pausada' && <div className="aviso atencao">Execução pausada. Se foi falha de login, confira a senha no servidor e retome.</div>}
+      {ex.status === 'pausada' && <div className="aviso atencao">Execução pausada. O robô pausa sozinho em falha de login ou depois de vários casos seguidos com erro: confira o motivo nos casos e retome.</div>}
 
       {aguardando.map((c) => <CartaoConfirmacao key={`${c.id}-${c.aguardando_etapa}`} caso={c} aoResponder={recarregar} />)}
 
@@ -86,7 +86,7 @@ export default function ExecucaoPagina() {
           {real && (
             <label className="pequeno" style={{ display: 'flex', gap: 8, marginTop: 16, alignItems: 'center' }}>
               <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} />
-              Estou acompanhando: o robô vai operar o apLIS real e eu vou liberar cada gravação.
+              Confirmo que esta lista deve ser processada no apLIS real.
             </label>
           )}
           <div className="acoes" style={{ marginTop: 16 }}>

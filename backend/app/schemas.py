@@ -116,6 +116,10 @@ class ConfigEditavel(BaseModel):
     modelo_parecer: str = Field(min_length=5, max_length=2000)
     tempo_espera_ms: int = Field(ge=2000, le=120000)
     max_tentativas: int = Field(ge=0, le=5)
+    # False = automático (padrão). True = para antes de cada gravação no apLIS (útil na calibração).
+    confirmar_gravacoes: bool = False
+    # Pausa a execução depois de N casos seguidos com erro (0 = nunca), para um problema de tela não afetar a lista toda.
+    pausar_apos_erros_seguidos: int = Field(default=3, ge=0, le=50)
 
     @field_validator("painel_anticorpos")
     @classmethod
