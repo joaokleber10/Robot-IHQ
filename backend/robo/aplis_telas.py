@@ -19,6 +19,7 @@ from app.aplis_client import AplisClient, AplisErro
 from app.laudo import DadosLaudo, extrair
 
 from .erros import ErroRobo
+from .regras import ihq_do_caso, ler_linha
 
 log = logging.getLogger("robo_ihq.telas")
 FECHAR = "[class*='close' i], [title*='echar' i], .fa-times, .fa-xmark"
@@ -146,9 +147,18 @@ class AplisTelas:
                 continue
         return None
 
+    def _clicar_visivel(self, seletor: str, nome: str) -> None:
+        loc = self.page.locator(seletor)
+        for i in range(loc.count()):
+            if loc.nth(i).is_visible():
+                loc.nth(i).click()
+                self._esperar()
+                return
+        raise ErroRobo("tela", f"\"{nome}\" não encontrado na tela.")
+
     def _fechar_modal(self, m) -> None:
         try:
-            m.locator(FECHAR).first.click(timeout=3000)
+            m.locator(self.sel.get("fechar_modal", FECHAR)).first.click(timeout=3000)
         except Exception:  # noqa: BLE001
             self.page.keyboard.press("Escape")
         self.page.wait_for_timeout(400)
@@ -279,52 +289,56 @@ class AplisTelas:
     # ------------------------------------------------------------------ etapas
 
     def buscar_ihq_existente(self, original: str) -> str | None:
-        """Procura uma IHQ já aberta para o caso de origem (RF-06).
+        """Procura IHQ já aberta para o caso pelos Exames Anteriores da Admissão (RF-06).
 
-        A calibrar com o João: hoje lê o texto da tela de Admissão do original e do
-        modal de Revisão Interna, procurando um número com o prefixo da IHQ.
+        Mapeado em 17/12: a IHQ não aparece na tela do caso nem no modal de Revisão Interna,
+        só em Exames Anteriores (todos os exames do paciente). A decisão fica em regras.ihq_do_caso.
         """
-        # IHQ de qualquer ano (726, 727...): um caso de 2026 pode ter IHQ aberta em 2027
-        digito = re.escape(self.cfg.get("digito_ihq", "7"))
-        padrao = re.compile(rf"\b{digito}\d{{2}}-\d{{4,6}}\b")
         self._abrir("admissao", original)
-        achado = padrao.search(self.page.inner_text("body"))
-        if achado:
-            return achado.group(0)
-        self.page.locator(self.sel["menu_revisao_interna"]).first.click()
+        self._clicar_visivel(self.sel["exames_anteriores_admissao"], "Exames Anteriores")
         self.page.wait_for_timeout(1000)
         m = self._modal()
         if not m:
-            raise ErroRobo("tela", "Modal \"Revisão Interna / Exame Complementar\" não abriu.")
-        achado = padrao.search(m.inner_text())
+            raise ErroRobo("tela", "Modal \"Exames Anteriores\" não abriu.")
+        linhas = []
+        itens = m.locator(self.sel["exames_anteriores_linha"])
+        for i in range(itens.count()):
+            linha = ler_linha(itens.nth(i).inner_text())
+            if linha:
+                linhas.append(linha)
         self._fechar_modal(m)
-        return achado.group(0) if achado else None
+        v = ihq_do_caso(original, linhas, self.cfg.get("digito_ihq", "7"))
+        if v.duvida:
+            raise ErroRobo("conferir", v.duvida)
+        return v.ihq
 
     def criar_ihq(self, original: str) -> str:
         self._abrir("admissao", original)
-        self.page.locator(self.sel["menu_revisao_interna"]).first.click()
+        self._clicar_visivel(self.sel["menu_revisao_interna"], "Revisão Interna / Exame Complementar")
         self.page.wait_for_timeout(800)
         m = self._modal()
         if not m:
             raise ErroRobo("tela", "Modal \"Revisão Interna / Exame Complementar\" não abriu.")
-        exame = self._campo("Exame", escopo=m)
+        exame = m.locator(self.sel["revisao_campo_exame"]).first
         self._auto(exame, self.cfg["codigo_exame_ihq"], escolher=self.cfg["nome_exame_ihq"])
         if sem_acento(self.cfg["nome_exame_ihq"]) not in sem_acento(self._valor(exame)):
             raise ErroRobo("tela", f"O exame não ficou como {self.cfg['nome_exame_ihq']}.")
-        self._confirmar(m)
+        m.locator(self.sel["revisao_confirmar"]).first.click()
+        self._esperar()
         destino = ""
         for _ in range(30):
-            m = self._modal()
-            if m:
-                try:
-                    destino = self._valor(self._campo("Requisição Destino", escopo=m))
-                except ErroRobo:
-                    destino = ""
+            campo = self.page.locator(self.sel["revisao_requisicao_destino"]).first
+            try:
+                destino = self._valor(campo) if campo.count() else ""
+            except Exception:  # noqa: BLE001
+                destino = ""
             if re.fullmatch(r"\d{3}-\d{4,6}", destino or ""):
                 break
             self.page.wait_for_timeout(500)
         else:
-            raise ErroRobo("tela", "A IHQ pode ter sido criada, mas não consegui ler o número. Confira no apLIS antes de reprocessar.")
+            raise ErroRobo("conferir", "A IHQ pode ter sido criada, mas não consegui ler o número. Confira no apLIS "
+                                       "antes de reprocessar.")
+        m = self._modal()
         if m:
             self._fechar_modal(m)
         self._aberta = None

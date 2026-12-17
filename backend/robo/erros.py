@@ -12,6 +12,7 @@ class ErroRobo(Exception):
         "tempo": "Tempo esgotado",
         "aplis": "Erro do apLIS",
         "recusado": "Gravação recusada pelo operador",
+        "conferir": "Conferir no apLIS antes de seguir",
         "interno": "Erro interno do robô",
     }
 

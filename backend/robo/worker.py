@@ -328,6 +328,8 @@ class Worker:
             self._formulario_de = None
         if repetir:
             caso.status = StatusCaso.na_fila
+        elif e.tipo == "conferir":  # não é falha: o robô não decide sozinho e deixa para o operador
+            caso.status, caso.erro_tipo, caso.erro_msg = StatusCaso.pendente, e.tipo, e.mensagem
         else:
             caso.status, caso.erro_tipo, caso.erro_msg = StatusCaso.erro, e.tipo, e.mensagem
         caso.aguardando_etapa, caso.atualizado_em = None, agora()
