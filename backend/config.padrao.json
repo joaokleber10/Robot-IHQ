@@ -2,7 +2,7 @@
   "base_url": "https://lapp.aplis.inf.br",
   "codigo_exame_ihq": "6",
   "nome_exame_ihq": "IMUNOISTOQUÍMICA INTERNA",
-  "prefixo_ihq": "726",
+  "digito_ihq": "7",
   "procedimento": "Imunoistoquímica",
   "status_tecnica": "Imunopatologia",
   "status_final": "Microscopia",

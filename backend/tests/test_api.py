@@ -35,8 +35,11 @@ def test_fluxo_lista_conferencia_e_inicio(logado):
     assert r.json()["contadores"]["total"] == 4
     assert logado.post(f"{V}/execucoes/{ex['id']}/casos", json={"original": "126-10004"}).status_code == 409
     assert logado.post(f"{V}/execucoes/{ex['id']}/casos", json={"original": "12-1"}).status_code == 422
+    r726 = logado.post(f"{V}/execucoes/{ex['id']}/casos", json={"original": "726-4727"})
+    assert r726.status_code == 422 and "IHQ" in r726.text
+    assert logado.post(f"{V}/execucoes/{ex['id']}/casos", json={"original": "127-00001"}).status_code == 200
     caso_id = r.json()["casos"][0]["id"]
-    assert logado.delete(f"{V}/execucoes/{ex['id']}/casos/{caso_id}").json()["contadores"]["total"] == 3
+    assert logado.delete(f"{V}/execucoes/{ex['id']}/casos/{caso_id}").json()["contadores"]["total"] == 4
 
     assert logado.post(f"{V}/execucoes/{ex['id']}/iniciar").json()["status"] == "na_fila"
     # só uma execução ativa por vez (RNF-04)

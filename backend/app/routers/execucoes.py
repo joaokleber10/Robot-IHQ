@@ -36,7 +36,7 @@ async def enviar_lista(arquivo: UploadFile = File(...), u: Usuario = Depends(usu
     conteudo = await arquivo.read()
     cfg = carregar_config()
     try:
-        res = ler_lista(arquivo.filename or "", conteudo, cfg.get("prefixo_ihq", "726"))
+        res = ler_lista(arquivo.filename or "", conteudo, cfg.get("digito_ihq", "7"))
     except EntradaInvalida as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     if not res.casos:

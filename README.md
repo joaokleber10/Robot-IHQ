@@ -17,7 +17,7 @@ de casos de origem em **PDF ou Excel**, com um painel web para conferir, acompan
   no `.env`): aí ele para antes de criar a IHQ, mudar status e salvar, e espera *Liberar gravação*.
 - O robô **pausa sozinho** em falha de login ou depois de vários casos seguidos com erro (padrão 3), e etapas que
   gravam nunca são repetidas automaticamente. No modo real, guarda uma captura da tela depois de cada gravação.
-- Antes de criar uma IHQ, o robô procura se o caso de origem **já tem uma IHQ (726) aberta**. Se tiver, marca
+- Antes de criar uma IHQ, o robô procura se o caso de origem **já tem uma IHQ (7AA-..., de qualquer ano) aberta**. Se tiver, marca
   *Já existente* e não cria outra.
 - A API do apLIS é usada **só para leitura** (status e laudo). Comandos que gravam são bloqueados no código.
 - Usuário e senha do apLIS ficam só no `.env` do servidor. Nada de credenciais no código, no banco ou nos logs.
@@ -36,9 +36,15 @@ docker compose up -d --build
 Abra `http://IP_DO_SERVIDOR:8080` e entre com `ADMIN_USUARIO` / `ADMIN_SENHA_INICIAL`. Para operar o apLIS de verdade,
 preencha `APLIS_USUARIO` e `APLIS_SENHA`, troque `ROBO_MODO=real` e rode `docker compose up -d` de novo.
 
+## Numeração
+
+O prefixo muda a cada ano: `1AA-` é caso de origem (126 em 2026, 127 em 2027) e `7AA-` é IHQ (726, 727...).
+O robô decide só pelo primeiro dígito, então não precisa de ajuste na virada do ano. Um caso de 2026 pode
+receber uma IHQ 727 em 2027.
+
 ## Uso
 
-1. **Processar lista:** arraste o PDF ("Imunos a abrir") ou a planilha. Números 726 (IHQ já aberta) são ignorados,
+1. **Processar lista:** arraste o PDF ("Imunos a abrir") ou a planilha. Números de IHQ (começam com 7: 726, 727...) são ignorados,
    repetidos entram uma vez, e o painel mostra avisos do que foi descartado.
 2. **Conferir:** remova ou adicione casos e clique em *Iniciar*.
 3. **Acompanhar:** os casos andam um por um. Se a confirmação estiver ligada, aparece um cartão amarelo para liberar (ou recusar) cada gravação.

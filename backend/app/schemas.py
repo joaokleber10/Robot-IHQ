@@ -37,6 +37,10 @@ class NumeroCaso(BaseModel):
         v = re.sub(r"\s+", "", v)
         if not PADRAO_CASO.match(v):
             raise ValueError("Use o formato 126-12345.")
+        if v.startswith("7"):
+            raise ValueError("Esse é um número de IHQ. Informe o caso de origem (126-..., 127-...).")
+        if not v.startswith("1"):
+            raise ValueError("O caso de origem começa com 1 (126-..., 127-...).")
         return v
 
 
