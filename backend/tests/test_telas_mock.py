@@ -1,0 +1,59 @@
+"""Executor das telas contra uma página falsa que imita a estrutura mapeada do apLIS (sem rede).
+
+Roda só onde houver Chromium (CHROMIUM_PATH ou o do Playwright)."""
+import os
+from pathlib import Path
+
+import pytest
+
+from robo.aplis_telas import AplisTelas
+from robo.erros import ErroRobo
+
+CHROME = os.environ.get("CHROMIUM_PATH") or ("/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
+
+PAGINA = """<html><body>
+<input id="CodBarra" onkeydown="if(event.key==='Enter'){document.getElementById('req').value=this.value}">
+<label>Requisição</label><input id="req">
+<ul class="menuLeft"><li class="rev"><a href="#" onclick="document.getElementById('rv').style.display='block'">Revisão Interna / Exame Complementar</a></li></ul>
+<img class="pac-ant" src="" width="10" height="10" onclick="document.getElementById('ea').style.display='block'">
+<div id="ea" class="ui-dialog" style="display:none"><button class="ui-dialog-titlebar-close" onclick="this.parentNode.style.display='none'">x</button>
+  <ul>LINHAS</ul></div>
+</body></html>"""
+
+
+def executor(tmp_path, linhas):
+    html = PAGINA.replace("LINHAS", "".join(f'<li class="req"><div class="req">{l}</div></li>' for l in linhas))
+    import json
+    cfg = json.loads((Path(__file__).parents[1] / "config.padrao.json").read_text(encoding="utf-8"))
+    cfg["base_url"] = "http://aplis.teste"
+    cfg["tempo_espera_ms"] = 3000
+    exe = AplisTelas(cfg, "u", "s", tmp_path / "perfil", headless=True, executavel=CHROME)
+    from playwright.sync_api import sync_playwright
+    exe._pw = sync_playwright().start()
+    exe._ctx = exe._pw.chromium.launch_persistent_context(str(tmp_path / "perfil"), headless=True,
+                                                         executable_path=CHROME, args=["--no-sandbox"])
+    exe._ctx.route("**/*", lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
+    exe.page = exe._ctx.new_page()
+    return exe
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_acha_ihq_nos_exames_anteriores(tmp_path):
+    exe = executor(tmp_path, ["01/12/2026 126-17853 PEÇA CIRÚRGICA COMPLEXA Laudo Concluído",
+                              "05/12/2026 726-4727 IMUNOISTOQUÍMICA INTERNA Laudo Concluído (Definitivo)"])
+    try:
+        assert exe.buscar_ihq_existente("126-17853") == "726-4727"
+    finally:
+        exe.fechar()
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_duvida_vira_conferir(tmp_path):
+    exe = executor(tmp_path, ["01/12/2026 126-17853 PEÇA", "03/12/2026 126-17900 BIÓPSIA",
+                              "05/12/2026 726-4727 IMUNOISTOQUÍMICA INTERNA"])
+    try:
+        with pytest.raises(ErroRobo) as e:
+            exe.buscar_ihq_existente("126-17853")
+        assert e.value.tipo == "conferir"
+    finally:
+        exe.fechar()

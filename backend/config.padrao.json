@@ -21,13 +21,25 @@
   "confirmar_gravacoes": false,
   "pausar_apos_erros_seguidos": 3,
   "seletores": {
-    "busca_codigo": "input[placeholder*='Código' i], input[placeholder*='Barras' i]",
-    "menu_revisao_interna": "text=/Revis[aã]o Interna/i",
-    "botao_confirmar_modal": "[title*='onfirm' i], [title*='Salvar' i], button:has(.fa-check), .fa-check, .bi-check, [class*='check' i]",
-    "botao_mudar_status": "[title*='tatus' i], [title*='itua' i], [title*='Fluxo' i]",
-    "botao_salvar": "[title='Salvar' i], [title*='Salvar' i], .fa-save, .fa-floppy-disk, [class*='save' i]",
-    "botao_exames_anteriores": "[title*='nteriores' i], [title*='Hist' i]",
-    "modal_visivel": ".modal.show, .modal.in, [role='dialog']:visible, .ui-dialog:visible, .swal2-popup:visible, .modal:visible",
-    "secao_laminas_mais": "xpath=//*[normalize-space(text())='Lâminas']/following::*[contains(@class,'plus') or normalize-space(text())='+' or contains(@title,'dicionar') or contains(@title,'ncluir')][1]"
-  }
+    "_nota": "Mapeados em 17/12/2026 (só leitura). Os marcados com 'calibrar' precisam ser conferidos na fase 3.",
+    "busca_codigo": "input#CodBarra",
+    "menu_revisao_interna": "ul.menuLeft li.rev a",
+    "revisao_campo_exame": "#_rv5",
+    "revisao_requisicao_destino": "#_rv3",
+    "revisao_confirmar": "#_rv_sal",
+    "revisao_sair": "#_rv_sai",
+    "exames_anteriores_admissao": "img.pac-ant",
+    "exames_anteriores_linha": "li.req",
+    "botao_exames_anteriores": "div.exa",
+    "botao_mudar_status": "div.sta",
+    "botao_salvar": "div.a_sal",
+    "botao_confirmar_modal": ".ui-dialog:visible .ui-dialog-buttonpane button.ui-button",
+    "modal_visivel": ".ui-dialog:visible",
+    "fechar_modal": ".ui-dialog-titlebar-close",
+    "secao_laminas_mais": "img.ins[title='Inserir lâmina']"
+  },
+  "_calibrar": [
+    "botao_salvar (Técnica)",
+    "botao_confirmar_modal (Mudança de Status e Detalhes da Lâmina)"
+  ]
 }
