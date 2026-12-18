@@ -9,11 +9,12 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
 from .auth import exigir_admin, garantir_admin_inicial
-from .config import get_settings
+from .config import carregar_dotenv, get_settings
 from .db import get_engine, preparar_banco
 from .routers import auth, casos, execucoes, sistema
 
 log = logging.getLogger("robo_ihq.api")
+carregar_dotenv()  # rodando sem Docker: lê o .env da raiz
 
 
 @asynccontextmanager

@@ -115,3 +115,25 @@ def test_credencial_apagada_quando_a_lista_termina():
     with Session(get_engine()) as s:
         e = s.get(Execucao, ex_id)
         assert e.status == StatusExecucao.concluida and e.aplis_credencial is None
+
+
+@pytest.mark.parametrize("resposta, esperado", [
+    (lambda r: __import__("httpx").Response(401), credenciais.LoginAplisRecusado),
+    (lambda r: __import__("httpx").Response(200, text="<html>login</html>"), credenciais.AplisIndisponivel),
+    (lambda r: __import__("httpx").Response(404, text="não achei"), credenciais.AplisIndisponivel),
+    (lambda r: __import__("httpx").Response(200, json={"dat": {"sucesso": 0, "codErro": 3, "msgErro": "não existe"}}),
+     None),
+])
+def test_so_resposta_do_apLIS_com_codErro_aceita_o_login(monkeypatch, resposta, esperado):
+    import httpx
+    from app import aplis_client
+    original = aplis_client.AplisClient.__init__
+
+    def init(self, base, u, s, timeout=30.0, **kw):
+        original(self, base, u, s, timeout=timeout, transport=httpx.MockTransport(resposta))
+    monkeypatch.setattr(aplis_client.AplisClient, "__init__", init)
+    if esperado is None:
+        credenciais.conferir_no_aplis("maria.lapp", SENHA)
+    else:
+        with pytest.raises(esperado):
+            credenciais.conferir_no_aplis("maria.lapp", SENHA)

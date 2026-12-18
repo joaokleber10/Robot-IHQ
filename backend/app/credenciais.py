@@ -77,8 +77,8 @@ class AplisIndisponivel(Exception):
 def conferir_no_aplis(usuario: str, senha: str) -> None:
     """Confere usuário e senha na API do apLIS com um comando só de leitura.
 
-    401 = senha recusada. Qualquer outra resposta do apLIS (até "requisição não encontrada") prova que o
-    login foi aceito.
+    401 = senha recusada. Só uma resposta JSON do apLIS com codErro (ex.: "requisição não encontrada")
+    prova que o login foi aceito; qualquer outra coisa (HTML, 404, rede) não deixa entrar.
     """
     s = get_settings()
     try:
@@ -87,6 +87,6 @@ def conferir_no_aplis(usuario: str, senha: str) -> None:
     except AplisErro as e:
         if e.codigo == 401:
             raise LoginAplisRecusado() from e
-        if e.transitorio:
+        if not e.negocio:
             raise AplisIndisponivel(str(e)) from e
         # erro de negócio (ex.: requisição inexistente): o login foi aceito
