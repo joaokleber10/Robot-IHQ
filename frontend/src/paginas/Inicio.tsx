@@ -100,8 +100,7 @@ export default function Inicio() {
           <ol className="pequeno" style={{ lineHeight: 1.7, paddingLeft: 18 }}>
             <li>O robô lê a lista e mostra os casos para você conferir antes de começar.</li>
             <li>Para cada caso, confere no apLIS se já existe IHQ aberta. Se existir, não cria outra.</li>
-            <li>Lê o patologista e a topografia do laudo de origem. Se houver mais de uma topografia, o caso fica pendente
-              para você escolher.</li>
+            <li>Lê o patologista e a topografia do laudo de origem. Com mais de uma topografia, usa a primeira.</li>
             <li>Se vários casos seguidos derem erro, ele pausa sozinho para não repetir um problema na lista toda.</li>
             <li>No fim, baixe o relatório com o que deu certo, os pendentes e os erros.</li>
           </ol>

@@ -20,12 +20,27 @@ class AplisErro(Exception):
         self.transitorio = transitorio
 
 
-def cod_numerico(requisicao: str) -> int:
-    """'126-10001' -> 12610001 (a API pede codRequisicao numérico). Calibrar no ambiente real."""
-    digitos = re.sub(r"\D", "", requisicao)
-    if not digitos:
+def cod_requisicao(requisicao: str) -> str:
+    """A API do Lapp aceita o código como texto com hífen ("126-17853"); número dá codErro 10 (testado em 18/12)."""
+    m = re.fullmatch(r"\s*(\d{3})\s*-\s*(\d{4,6})\s*", requisicao or "")
+    if not m:
         raise ValueError(f"requisição inválida: {requisicao!r}")
-    return int(digitos)
+    return f"{m.group(1)}-{m.group(2)}"
+
+
+# Eventos do histórico que não mudam a etapa do caso (ex.: id 43 "Laudo Visualizado na Web")
+EVENTOS_SEM_ETAPA = {43}
+
+
+def situacao_atual(dat: dict) -> str | None:
+    """Situação atual = último item do historico de requisicaoStatus que muda a etapa."""
+    for item in reversed(dat.get("historico") or []):
+        if item.get("id") in EVENTOS_SEM_ETAPA:
+            continue
+        desc = (item.get("descricao") or "").strip()
+        if desc:
+            return desc
+    return None
 
 
 class AplisClient:
@@ -69,10 +84,10 @@ class AplisClient:
         return dados
 
     def status(self, requisicao: str) -> dict:
-        return self.chamar("requisicaoStatus", {"codRequisicao": cod_numerico(requisicao)})
+        return self.chamar("requisicaoStatus", {"codRequisicao": cod_requisicao(requisicao)})
 
     def resultado(self, requisicao: str) -> dict:
-        return self.chamar("requisicaoResultado", {"codRequisicao": cod_numerico(requisicao)})
+        return self.chamar("requisicaoResultado", {"codRequisicao": cod_requisicao(requisicao)})
 
     def listar(self, **filtros: Any) -> dict:
         return self.chamar("requisicaoListar", filtros)

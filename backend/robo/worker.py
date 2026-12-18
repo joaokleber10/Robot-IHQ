@@ -264,10 +264,13 @@ class Worker:
                 raise ErroRobo("dado_ausente", "O laudo de origem não informa o patologista responsável.")
             if caso.topografia:  # escolhida pelo operador no painel
                 return {"mensagem": f"Topografia escolhida no painel: {caso.topografia}."}
-            if dados.topografia_unica:
-                caso.topografia = dados.topografia_unica
-                return {"mensagem": f"Topografia: {caso.topografia}."}
-            return {"final": StatusCaso.pendente, "mensagem": dados.motivo_pendencia()}
+            if not dados.topografias:
+                return {"final": StatusCaso.pendente, "mensagem": dados.motivo_pendencia()}
+            # Decisão do João (18/12): com mais de uma topografia, usa a primeira (como na IHQ manual).
+            caso.topografia = dados.topografias[0]
+            outras = dados.topografias[1:]
+            extra = f" O laudo também tem: {', '.join(outras)}." if outras else ""
+            return {"mensagem": f"Topografia: {caso.topografia}.{extra}"}
 
         if etapa == ADMISSAO:
             # Antes de criar, confere de novo: se uma tentativa anterior criou a IHQ e caiu, adota a existente.
@@ -283,7 +286,8 @@ class Worker:
             raise ErroRobo("interno", "Caso sem número de IHQ; reprocessar desde a Admissão.")
         if etapa == STATUS_IMUNO:
             exe.mudar_status(ihq, cfg["status_tecnica"])
-            return {"mensagem": f"Status: {cfg['status_tecnica']}."}
+            self._conferir_status(exe, ihq, cfg["status_tecnica"])
+            return {"mensagem": f"Status: {cfg['status_tecnica']} (conferido na API)."}
         if etapa == PREENCHER:
             exe.preencher_tecnica(ihq, caso.original, caso.patologista_supervisor or "", caso.topografia or "")
             return {"mensagem": "Patologista supervisor, procedimento, topografia e parecer preenchidos."}
@@ -296,13 +300,20 @@ class Worker:
             return {"mensagem": "Técnica salva."}
         if etapa == STATUS_MICRO:
             exe.mudar_status(ihq, cfg["status_final"])
-            return {"mensagem": f"Status: {cfg['status_final']}."}
+            self._conferir_status(exe, ihq, cfg["status_final"])
+            return {"mensagem": f"Status: {cfg['status_final']} (conferido na API)."}
         if etapa == CONFERIR:
-            atual = exe.status_atual(ihq)
-            if cfg["status_final"].casefold() not in atual.casefold():
-                raise ErroRobo("aplis", f"Status no apLIS não confere (esperado {cfg['status_final']}).")
+            self._conferir_status(exe, ihq, cfg["status_final"])
             return {"final": StatusCaso.ok, "mensagem": f"{ihq} na {cfg['status_final']}."}
         raise ErroRobo("interno", f"Etapa desconhecida: {etapa}")
+
+    @staticmethod
+    def _conferir_status(exe: Executor, ihq: str, esperado: str) -> None:
+        """Compara a situação exata: "Microscopia - Seleção de Anticorpo" não vale como "Microscopia"."""
+        atual = exe.status_atual(ihq)
+        if atual.strip().casefold() != esperado.strip().casefold():
+            raise ErroRobo("conferir", f"A {ihq} está em \"{atual}\" no apLIS, e o esperado era \"{esperado}\". "
+                                       "Confira antes de reprocessar.")
 
     def _pedir_confirmacao(self, session: Session, ex: Execucao, caso: Caso, etapa: int) -> bool:
         if self.executor is None and ex.modo == "real":
