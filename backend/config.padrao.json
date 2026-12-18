@@ -4,6 +4,7 @@
   "nome_exame_ihq": "IMUNOISTOQUÍMICA INTERNA",
   "digito_ihq": "7",
   "procedimento": "Imunoistoquímica",
+  "patologista_supervisor": "Lucas Neves de Martins Moraes",
   "status_tecnica": "Imunopatologia",
   "status_final": "Microscopia",
   "painel_anticorpos": [

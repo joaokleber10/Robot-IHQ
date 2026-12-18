@@ -80,6 +80,10 @@ export default function Configuracao() {
         </section>
         <section className="cartao" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h2>Parâmetros</h2>
+          <label className="campo">Patologista supervisor de todas as IHQs (vazio = o do laudo de origem)
+            <input value={cfg.patologista_supervisor} disabled={!admin}
+              onChange={(e) => setCfg({ ...cfg, patologista_supervisor: e.target.value })} />
+          </label>
           <label className="campo">Modelo do parecer macroscópico ({'{original}'} vira o número do caso)
             <textarea value={cfg.modelo_parecer} disabled={!admin}
               onChange={(e) => setCfg({ ...cfg, modelo_parecer: e.target.value })} />

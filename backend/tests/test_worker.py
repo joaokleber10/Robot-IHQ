@@ -237,3 +237,17 @@ def test_reinicio_antes_de_salvar_refaz_formulario_e_pede_nova_confirmacao(espia
     assert espiao.chamadas.count("preencher_tecnica") == 2
     assert "salvar_tecnica" not in espiao.chamadas
     assert c.status == StatusCaso.aguardando_confirmacao and c.aguardando_etapa == SALVAR
+
+
+def test_supervisor_fixo_da_configuracao(espiao):
+    ex_id = nova_execucao("126-10001")
+    confirmar_tudo(worker(espiao), ex_id)
+    assert casos(ex_id)["126-10001"].patologista_supervisor == "Lucas Neves de Martins Moraes"
+
+
+def test_supervisor_vazio_usa_o_do_laudo(espiao):
+    from app.config import salvar_config_editavel
+    salvar_config_editavel({"patologista_supervisor": ""})
+    ex_id = nova_execucao("126-10001")
+    confirmar_tudo(worker(espiao), ex_id)
+    assert casos(ex_id)["126-10001"].patologista_supervisor == "[PATOLOGISTA RESPONSÁVEL]"
