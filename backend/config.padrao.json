@@ -13,7 +13,7 @@
     "CK7",
     "CK20",
     "MART-1 (Melan A)",
-    "Cromogranina A"
+    "Cromogranin A"
   ],
   "macroscopista": "",
   "modelo_parecer": "Exame realizado no material {original} do LAPP - Laboratório de Anatomia Patológica de Patos, no bloco {original}.",
@@ -33,11 +33,13 @@
     "exames_anteriores_linha": "li.req",
     "botao_exames_anteriores": "div.exa",
     "botao_mudar_status": "div.sta",
-    "botao_salvar": "div.a_sal",
-    "botao_confirmar_modal": ".ui-dialog:visible .ui-dialog-buttonpane button.ui-button",
+    "botao_salvar": "#a_sal",
+    "botao_confirmar_modal": ".ui-dialog-buttonpane button[title='OK'], .ui-dialog-buttonpane button[title='Salvar']",
     "modal_visivel": ".ui-dialog:visible",
     "fechar_modal": ".ui-dialog-titlebar-close",
-    "secao_laminas_mais": "img.ins[title='Inserir lâmina']"
+    "secao_laminas_mais": "img.ins[title='Inserir lâmina']",
+    "campo_parecer": "[id^='divLaudo'].hasRichtext",
+    "campo_requisicao": "#CodRequisicao"
   },
   "_calibrar": [
     "botao_salvar (Técnica)",

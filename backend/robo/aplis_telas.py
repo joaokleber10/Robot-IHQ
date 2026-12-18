@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -153,8 +154,15 @@ class AplisTelas:
     def _clicar_visivel(self, seletor: str, nome: str) -> None:
         loc = self.page.locator(seletor)
         for i in range(loc.count()):
-            if loc.nth(i).is_visible():
-                loc.nth(i).click()
+            item = loc.nth(i)
+            # Itens do fim do menu lateral (ex.: Revisão Interna) só aparecem rolando o menu.
+            try:
+                item.evaluate("e => e.scrollIntoView({block: 'center'})")
+                self.page.wait_for_timeout(200)
+            except Exception:  # noqa: BLE001
+                pass
+            if item.is_visible():
+                item.click()
                 self._esperar()
                 return
         raise ErroRobo("tela", f"\"{nome}\" não encontrado na tela.")
@@ -233,17 +241,19 @@ class AplisTelas:
         except Exception:  # noqa: BLE001
             pass
         campo.type(texto, delay=60)
-        self.page.wait_for_timeout(900)
-        opcoes = self.page.locator(SUGESTOES)
-        for i in range(min(opcoes.count(), 50)):
-            try:
-                t = sem_acento(opcoes.nth(i).inner_text())
-            except Exception:  # noqa: BLE001
-                continue
-            if t == alvo or t.startswith(alvo) or alvo in t:
-                opcoes.nth(i).click()
-                self.page.wait_for_timeout(400)
-                return
+        # Mapeado em 18/12: a busca da topografia às vezes demora alguns segundos (spinner no campo).
+        for _ in range(16):
+            self.page.wait_for_timeout(700)
+            opcoes = self.page.locator(SUGESTOES)
+            for i in range(min(opcoes.count(), 50)):
+                try:
+                    t = sem_acento(opcoes.nth(i).inner_text())
+                except Exception:  # noqa: BLE001
+                    continue
+                if t == alvo or t.startswith(alvo) or alvo in t:
+                    opcoes.nth(i).click()
+                    self.page.wait_for_timeout(400)
+                    return
         raise ErroRobo("tela", f"Opção \"{escolher or texto}\" não apareceu na lista de sugestões.")
 
     def _select(self, campo, texto: str) -> None:
@@ -268,7 +278,19 @@ class AplisTelas:
         self._esperar()
         self.page.wait_for_timeout(800)
         self._fechar_avisos()
-        if sem_acento(self._valor(self._campo("Requisição"))) != sem_acento(codigo):
+        # Mapeado em 18/12: na Técnica, a IHQ nova abre junto o modal "Fotos da Requisição", que cobre o
+        # formulário. Fecha no X (não grava nada).
+        for _ in range(3):
+            m = self._modal()
+            if not m or "fotos da requisicao" not in sem_acento(m.inner_text()[:200]):
+                break
+            self._fechar_modal(m)
+        # Mapeado em 18/12: o número aberto fica em input#CodRequisicao. Pelo rótulo "Requisição" o robô
+        # achava antes o campo de pesquisa do menu (#mPesquisa), que fica vazio.
+        campo_req = self.page.locator(self.sel.get("campo_requisicao", "#CodRequisicao")).first
+        if not campo_req.count():
+            campo_req = self._campo("Requisição")
+        if sem_acento(self._valor(campo_req)) != sem_acento(codigo):
             raise ErroRobo("nao_encontrado", f"A requisição {codigo} não abriu na tela de {area}.")
         self._aberta = (area, codigo)
 
@@ -277,10 +299,29 @@ class AplisTelas:
         self._esperar()
         if "/areas/" in self.page.url:
             return
-        senha = self.page.locator("input[type='password']:visible").first
+        # Aviso de LGPD da tela de login é um modal que bloqueia os campos: segue em "Prosseguir".
+        aviso = self.page.locator(".ui-dialog:visible button:has-text('Prosseguir'), "
+                                  ".ui-dialog:visible input[value='Prosseguir']")
+        if aviso.count():
+            aviso.first.click()
+            self.page.wait_for_timeout(500)
+        if os.environ.get("APLIS_LOGIN_MANUAL") == "1" and not self._headless:
+            # A pessoa faz o login na janela do navegador do robô (como no protótipo).
+            log.info("Aguardando o login manual no apLIS na janela do navegador (até 5 min)...")
+            try:
+                self.page.wait_for_url(re.compile(r".*/areas/.*"), timeout=300000)
+            except Exception as e:  # noqa: BLE001
+                raise ErroRobo("login", "O login manual no apLIS não foi feito a tempo.") from e
+            self._esperar()
+            return
+        # Mapeado em 18/12: a senha é input#senha com type="text" (mascarado por CSS), usuário é input#login.
+        senha = self.page.locator("input#senha:visible, input[type='password']:visible").first
         if not senha.count():
             raise ErroRobo("login", "Tela de login do apLIS não reconhecida.")
-        self.page.locator("xpath=(//input[(@type='text' or @type='email' or not(@type)) and not(@type='hidden')])[1]").first.fill(self._usuario)
+        usuario = self.page.locator("input#login:visible").first
+        if not usuario.count():
+            usuario = self.page.locator("xpath=(//input[(@type='text' or @type='email' or not(@type)) and not(@type='hidden')])[1]").first
+        usuario.fill(self._usuario)
         senha.fill(self._senha)
         senha.press("Enter")
         try:
@@ -349,7 +390,11 @@ class AplisTelas:
 
     def mudar_status(self, ihq: str, para: str) -> None:
         self._abrir("tecnica", ihq)
-        self._icone("botao_mudar_status")
+        # Mapeado em 18/12: depois do Salvar da Técnica, o apLIS já abre sozinho a "Mudança de Status"
+        # (com o próximo setor sugerido). Nesse caso usa o modal aberto em vez de clicar no ícone.
+        m = self._modal()
+        if not m or "mudanca de status" not in sem_acento(m.inner_text()[:200]):
+            self._icone("botao_mudar_status")
         m = self._modal()
         if not m or "status" not in sem_acento(m.inner_text()):
             raise ErroRobo("tela", "Modal \"Mudança de Status\" não abriu.")
@@ -369,7 +414,12 @@ class AplisTelas:
             self._auto(proc, self.cfg["procedimento"])
             self.page.wait_for_timeout(1200)
         self._auto(self._campo("1ª Topografia"), topografia.capitalize(), escolher=topografia)
-        parecer = self._campo("Parecer Macroscópico")
+        # Mapeado em 18/12: o parecer é um editor rico (div#divLaudo<id>.hasRichtext). O 1º campo depois do
+        # rótulo é o seletor de FONTE do editor, então só cai no rótulo se o seletor não achar o editor.
+        sel_parecer = self.sel.get("campo_parecer")
+        parecer = self.page.locator(sel_parecer).first if sel_parecer else None
+        if parecer is None or not parecer.count():
+            parecer = self._campo("Parecer Macroscópico")
         atual = self._valor(parecer)
         texto = atual.replace("[x]", original) if "[x]" in atual else self.cfg["modelo_parecer"].format(original=original)
         parecer.click()
@@ -384,8 +434,13 @@ class AplisTelas:
             if not m or "lamina" not in sem_acento(m.inner_text()):
                 raise ErroRobo("tela", "Modal \"Detalhes da Lâmina\" não abriu.")
             m.get_by_text("Anticorpo", exact=True).first.click()
-            caixa = m.locator("xpath=.//*[normalize-space(text())='Anticorpo']/following::input"
-                              "[not(@type='radio') and not(@type='hidden')][1]").first
+            self.page.wait_for_timeout(300)
+            # Mapeado em 18/12: o 1º input depois de "Anticorpo" é #lamColoracao, que fica ESCONDIDO quando
+            # Anticorpo está marcado. O campo certo é o autocomplete visível do modal.
+            caixa = m.locator("input.ui-autocomplete-input:visible").first
+            if not caixa.count():
+                caixa = m.locator("xpath=.//*[normalize-space(text())='Anticorpo']/following::input"
+                                  "[not(@type='radio') and not(@type='hidden')]").locator("visible=true").first
             self._auto(caixa, ac)
             if sem_acento(ac) not in sem_acento(self._valor(caixa)):
                 raise ErroRobo("dado_ausente", f"Anticorpo \"{ac}\" não encontrado no cadastro do apLIS.")
