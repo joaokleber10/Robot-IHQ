@@ -245,13 +245,17 @@ class AplisTelas:
         for _ in range(16):
             self.page.wait_for_timeout(700)
             opcoes = self.page.locator(SUGESTOES)
+            textos: list[tuple[int, str]] = []
             for i in range(min(opcoes.count(), 50)):
                 try:
-                    t = sem_acento(opcoes.nth(i).inner_text())
+                    textos.append((i, sem_acento(opcoes.nth(i).inner_text())))
                 except Exception:  # noqa: BLE001
                     continue
-                if t == alvo or t.startswith(alvo) or alvo in t:
-                    opcoes.nth(i).click()
+            # Prefere a opção idêntica (ex.: "Positivo" antes de "Positivo forte"), depois começo, depois trecho.
+            for teste in (lambda t: t == alvo, lambda t: t.startswith(alvo), lambda t: alvo in t):
+                achou = next((i for i, t in textos if teste(t)), None)
+                if achou is not None:
+                    opcoes.nth(achou).click()
                     self.page.wait_for_timeout(400)
                     return
         raise ErroRobo("tela", f"Opção \"{escolher or texto}\" não apareceu na lista de sugestões.")
@@ -477,3 +481,38 @@ class AplisTelas:
         self._icone("botao_salvar")
         self.page.wait_for_timeout(1000)
         self._fechar_avisos()
+
+    def marcar_interpretacao(self, ihq: str, primeira: str, demais: str) -> int:
+        """Microscopia > "Diagnóstico de Imunoistoquímica" (#divBtnImuno): na janela "Diagnóstico Anticorpo",
+        a 1ª linha recebe `primeira` (ex.: Negativo) e as demais `demais` (ex.: Positivo); grava no ✓ (#ihq_sal).
+        Mapeado em 18/12 na 726-5143. Nunca toca em "Assina e libera a requisição" (#a_msal)."""
+        self._abrir("microscopia", ihq)
+        self._icone("botao_imuno_micro")
+        self.page.wait_for_timeout(600)
+        m = self._modal()
+        if not m or "anticorpo" not in sem_acento(m.inner_text()[:200]):
+            raise ErroRobo("tela", "Janela \"Diagnóstico Anticorpo\" não abriu.")
+        linhas = self.page.locator(self.sel.get("imuno_linhas", "#divImuno tr[idlamina]"))
+        n = linhas.count()
+        if n == 0:
+            self._fechar_modal(m)
+            raise ErroRobo("dado_ausente", f"A {ihq} não tem lâminas na janela de Diagnóstico Anticorpo.")
+        mudou = False
+        for i in range(n):
+            alvo = primeira if i == 0 else demais
+            campo = linhas.nth(i).locator(self.sel.get("imuno_interpretacao", "input.int")).first
+            if sem_acento(self._valor(campo)) == sem_acento(alvo):
+                continue  # já marcado (etapa refeita)
+            self._auto(campo, alvo)
+            if sem_acento(alvo) not in sem_acento(self._valor(campo)):
+                self._fechar_modal(m)
+                raise ErroRobo("dado_ausente", f"A opção \"{alvo}\" não existe na Interpretação do apLIS.")
+            mudou = True
+        if not mudou:
+            self._fechar_modal(m)
+            return n
+        self.page.locator(self.sel.get("imuno_salvar", "#ihq_sal")).first.click()
+        self._esperar()
+        self.page.wait_for_timeout(800)
+        self._fechar_avisos()
+        return n

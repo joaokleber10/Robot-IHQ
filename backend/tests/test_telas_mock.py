@@ -71,3 +71,59 @@ def test_duvida_vira_conferir(tmp_path):
         assert e.value.tipo == "conferir"
     finally:
         exe.fechar()
+
+
+PAGINA_MICRO = """<html><body>
+<input id="CodBarra" onkeydown="if(event.key==='Enter'){document.getElementById('CodRequisicao').value=this.value}">
+<input id="CodRequisicao">
+<ul><li title="1 - 92 - P63">1 - 92 - P63</li></ul>
+<div id="divBtnImuno" class="mic-btn" title="Diagnóstico de Imunoistoquímica"
+     onclick="document.getElementById('dlg').style.display='block'">gota</div>
+<div id="dlg" class="ui-dialog" style="display:none">
+  <span>Diagnóstico Anticorpo</span><button class="ui-dialog-titlebar-close"
+    onclick="document.getElementById('dlg').style.display='none'">x</button>
+  <div id="divImuno"><table>LINHAS</table></div>
+  <ul id="sug" class="ui-menu" style="display:none"></ul>
+  <div class="ui-dialog-buttonpane"><button id="ihq_sal" title="Salvar" onclick="salvar()">ok</button></div>
+</div>
+<script>
+const OPCOES = ["Negativo", "Positivo forte", "Positivo"];
+let campoAtual = null;
+window.salvo = null;
+document.addEventListener('input', e => {
+  if (!e.target.classList.contains('int')) return;
+  campoAtual = e.target;
+  const ul = document.getElementById('sug'); ul.innerHTML = '';
+  OPCOES.filter(o => o.toLowerCase().startsWith(e.target.value.toLowerCase())).forEach(o => {
+    const li = document.createElement('li'); li.className = 'ui-menu-item'; li.textContent = o;
+    li.onclick = () => { campoAtual.value = o; ul.style.display = 'none'; };
+    ul.appendChild(li);
+  });
+  ul.style.display = 'block';
+});
+function salvar() {
+  window.salvo = [...document.querySelectorAll('#divImuno input.int')].map(i => i.value);
+  document.getElementById('dlg').style.display = 'none';
+}
+</script>
+</body></html>"""
+
+
+def executor_micro(tmp_path, anticorpos):
+    linhas = "".join(f'<tr idlamina="{i}"><td>{i}</td><td>{a}</td><td></td><td></td><td><input class="clo" value="x">'
+                     f'</td><td><input class="int ui-autocomplete-input"></td></tr>' for i, a in enumerate(anticorpos, 1))
+    html = PAGINA_MICRO.replace("LINHAS", linhas)
+    exe = executor(tmp_path, [])
+    exe._ctx.unroute("**/*")
+    exe._ctx.route("**/*", lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
+    return exe
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_interpretacao_primeira_negativa_demais_positivas(tmp_path):
+    exe = executor_micro(tmp_path, ["P63", "S100", "CK7"])
+    try:
+        assert exe.marcar_interpretacao("726-5143", "Negativo", "Positivo") == 3
+        assert exe.page.evaluate("window.salvo") == ["Negativo", "Positivo", "Positivo"]
+    finally:
+        exe.fechar()
