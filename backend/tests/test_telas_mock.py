@@ -174,3 +174,29 @@ def test_login_digita_senha_tecla_por_tecla(tmp_path, monkeypatch):
         assert "/areas/" in exe.page.url
     finally:
         exe.fechar()
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_sessao_expirada_faz_login_de_novo(tmp_path, monkeypatch):
+    monkeypatch.delenv("APLIS_LOGIN_MANUAL", raising=False)
+    exe = executor(tmp_path, [])
+    exe._senha = "s3nh@"
+    estado = {"logado": False}
+
+    def rota(r):
+        url = r.request.url
+        if "/areas/" in url and (estado["logado"] or "ok=1" in url):
+            estado["logado"] = True
+            r.fulfill(body='<html><body><input id="CodBarra"></body></html>', content_type="text/html; charset=utf-8")
+        elif "/areas/" in url:  # sem sessão o apLIS devolve para a tela de login
+            r.fulfill(body="<html><body><script>location.replace('/')</script></body></html>",
+                      content_type="text/html; charset=utf-8")
+        else:
+            r.fulfill(body=PAGINA_LOGIN.replace("inicio.php'", "inicio.php?ok=1'"), content_type="text/html; charset=utf-8")
+    exe._ctx.unroute("**/*")
+    exe._ctx.route("**/*", rota)
+    try:
+        exe._area("admissao")
+        assert "/areas/admissao" in exe.page.url
+    finally:
+        exe.fechar()

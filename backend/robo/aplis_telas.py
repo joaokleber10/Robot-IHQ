@@ -139,6 +139,13 @@ class AplisTelas:
         url = f"{self.cfg['base_url']}/areas/{area}/inicio.php" + (f"?au={self._au()}" if self._au() else "")
         self.page.goto(url)
         self._esperar()
+        self.page.wait_for_timeout(300)
+        if "/areas/" not in self.page.url:  # a sessão do apLIS caiu: entra de novo e volta para a área
+            log.info("Sessão do apLIS expirou; fazendo login de novo.")
+            self._login()
+            self._fechar_avisos()
+            self.page.goto(url)
+            self._esperar()
         self._fechar_avisos()  # ex.: "Selecione a sua Unidade" ao reabrir o navegador
         self._aberta = None
 
