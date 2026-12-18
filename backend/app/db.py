@@ -28,6 +28,26 @@ def get_engine():
     return _engine
 
 
+_COLUNAS_NOVAS = {  # bancos criados antes destas colunas (instalação sem Alembic, ex.: PC do João)
+    "execucao": {"aplis_usuario": "VARCHAR", "aplis_credencial": "VARCHAR"},
+    "usuario": {"origem": "VARCHAR NOT NULL DEFAULT 'local'"},
+}
+
+
+def preparar_banco(engine) -> None:  # noqa: ANN001
+    from sqlalchemy import inspect, text
+    from sqlmodel import SQLModel
+
+    SQLModel.metadata.create_all(engine)
+    insp = inspect(engine)
+    for tabela, cols in _COLUNAS_NOVAS.items():
+        existentes = {c["name"] for c in insp.get_columns(tabela)}
+        for nome, tipo in cols.items():
+            if nome not in existentes:
+                with engine.begin() as con:
+                    con.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {nome} {tipo}"))
+
+
 def reset_engine() -> None:
     """Usado nos testes para trocar de banco."""
     global _engine

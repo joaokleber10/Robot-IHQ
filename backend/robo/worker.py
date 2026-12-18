@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -23,6 +24,7 @@ from pathlib import Path
 from sqlmodel import Session, select
 
 from app import servicos as sv
+from app.credenciais import decifrar
 from app.config import Settings, carregar_config
 from app.db import get_engine
 from app.entrada import prefixo_do_ano
@@ -102,7 +104,9 @@ class Worker:
     def _garantir_executor(self, ex: Execucao) -> Executor:
         if self.executor is None or self._execucao_executor != ex.id:
             self._fechar_executor()
-            self.executor = self.fabrica(carregar_config())
+            cfg = carregar_config()
+            cfg["_aplis_credencial"] = ex.aplis_credencial  # cifrada; a fábrica real decifra na hora de abrir
+            self.executor = self.fabrica(cfg)
             self._execucao_executor = ex.id
             self.executor.abrir()
         return self.executor
@@ -122,7 +126,7 @@ class Worker:
             elif cmd.tipo == TipoComando.retomar and ex.status == StatusExecucao.pausada:
                 ex.status = StatusExecucao.executando
             elif cmd.tipo == TipoComando.cancelar and ex.status in sv.ATIVAS:
-                ex.status, ex.fim = StatusExecucao.cancelada, agora()
+                ex.status, ex.fim, ex.aplis_credencial = StatusExecucao.cancelada, agora(), None
                 for c in sv.casos_da_execucao(session, ex.id):
                     if c.status in PENDENTES:
                         etapa = ETAPAS[c.etapa_atual].nome if c.etapa_atual >= 0 else "antes de começar"
@@ -177,7 +181,7 @@ class Worker:
             caso = session.exec(select(Caso).where(Caso.execucao_id == ex.id, Caso.status.in_(PENDENTES))  # type: ignore[attr-defined]
                                 .order_by(Caso.id)).first()
             if not caso:
-                ex.status, ex.fim = StatusExecucao.concluida, agora()
+                ex.status, ex.fim, ex.aplis_credencial = StatusExecucao.concluida, agora(), None
                 session.add(ex)
                 session.commit()
                 self._log(ex.id, evento="fim", **sv.contadores(sv.casos_da_execucao(session, ex.id)).model_dump())
@@ -332,7 +336,10 @@ class Worker:
 
     def _pedir_confirmacao(self, session: Session, ex: Execucao, caso: Caso, etapa: int) -> bool:
         if self.executor is None and ex.modo == "real":
-            self._garantir_executor(ex)
+            try:  # só para a captura da tela; um erro aqui aparece de novo, tratado, quando a etapa rodar
+                self._garantir_executor(ex)
+            except ErroRobo:
+                self._fechar_executor()
         caso.status, caso.aguardando_etapa, caso.atualizado_em = StatusCaso.aguardando_confirmacao, etapa, agora()
         ev = Evento(caso_id=caso.id, etapa=etapa, nome_etapa=ETAPAS[etapa].nome, resultado="aguardando",
                     mensagem="Aguardando confirmação no painel para gravar no apLIS.",
@@ -408,7 +415,17 @@ def fabrica_padrao(settings: Settings) -> Callable[[dict], Executor]:
         from .aplis_telas import AplisTelas
 
         def real(cfg: dict) -> Executor:
-            return AplisTelas(cfg, settings.aplis_usuario, settings.aplis_senha, settings.perfil_dir,
+            usuario, senha, perfil = settings.aplis_usuario, settings.aplis_senha, settings.perfil_dir
+            if cfg.get("_aplis_credencial"):  # login do apLIS de quem iniciou a lista
+                par = decifrar(cfg["_aplis_credencial"])
+                if not par:
+                    raise ErroRobo("login", "Não consegui ler o login do apLIS desta lista. Entre de novo no painel e "
+                                            "reprocesse.")
+                usuario, senha = par
+                # Um perfil de navegador por login: a sessão de uma pessoa nunca é usada por outra.
+                if usuario != settings.aplis_usuario:
+                    perfil = settings.perfil_dir / f"usuario-{re.sub(r'[^A-Za-z0-9_.-]', '_', usuario)}"
+            return AplisTelas(cfg, usuario, senha, perfil,
                               headless=os.environ.get("ROBO_HEADLESS", "1") == "1",
                               executavel=os.environ.get("CHROMIUM_PATH") or None)
         return real

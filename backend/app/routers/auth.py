@@ -1,31 +1,58 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlmodel import Session, select
 
-from ..auth import COOKIE, DURACAO_S, conferir_senha, criar_token, exigir_admin, hash_senha, usuario_atual
+from ..auth import COOKIE, DURACAO_S, conferir_senha, criar_token, exigir_admin, hash_senha, ler_token, usuario_atual
+from .. import credenciais
 from ..config import get_settings
 from ..db import get_session
-from ..models import Usuario
+from ..models import Papel, Usuario
 from ..schemas import Login, UsuarioNovo, UsuarioOut
 
 router = APIRouter(tags=["acesso"])
+log = logging.getLogger("robo_ihq.acesso")
 
 
 def _out(u: Usuario) -> UsuarioOut:
-    return UsuarioOut(id=u.id, nome=u.nome, papel=u.papel, ativo=u.ativo)
+    return UsuarioOut(id=u.id, nome=u.nome, papel=u.papel, ativo=u.ativo, origem=u.origem,
+                      aplis_conectado=credenciais.da_sessao(u.id) is not None)
 
 
 @router.post("/auth/login", response_model=UsuarioOut)
 def login(dados: Login, response: Response, session: Session = Depends(get_session)):
+    """Entra com a senha do painel (usuários locais, ex.: admin) ou com o login do apLIS (decisão do João, 18/12)."""
     u = session.exec(select(Usuario).where(Usuario.nome == dados.usuario)).first()
-    if not u or not u.ativo or not conferir_senha(dados.senha, u.senha_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha incorretos.")
+    if u and u.origem == "local":
+        if not u.ativo or not conferir_senha(dados.senha, u.senha_hash):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha incorretos.")
+    else:
+        if u and not u.ativo:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Este usuário está desativado no painel.")
+        try:
+            credenciais.conferir_no_aplis(dados.usuario, dados.senha)
+        except credenciais.LoginAplisRecusado:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha incorretos.") from None
+        except credenciais.AplisIndisponivel:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                "O apLIS não respondeu para conferir o login. Tente de novo em instantes.") from None
+        if not u:  # primeiro acesso de quem usa o apLIS: vira operador do painel
+            u = Usuario(nome=dados.usuario, senha_hash="!", papel=Papel.operador, origem="aplis")
+            session.add(u)
+            session.commit()
+            session.refresh(u)
+            log.info("Novo usuário do painel pelo login do apLIS: %s", u.nome)
+        credenciais.guardar_na_sessao(u.id, dados.usuario, dados.senha, DURACAO_S)
     response.set_cookie(COOKIE, criar_token(u.id), max_age=DURACAO_S, httponly=True, samesite="lax",
                         secure=get_settings().cookie_seguro, path="/")
     return _out(u)
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(response: Response):
+def logout(response: Response, request: Request):
+    uid = ler_token(request.cookies.get(COOKIE, "")) if request.cookies.get(COOKIE) else None
+    if uid:
+        credenciais.esquecer(uid)
     response.delete_cookie(COOKIE, path="/")
 
 

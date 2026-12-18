@@ -27,7 +27,7 @@ export default function Login({ aoEntrar }: { aoEntrar: (u: Usuario) => void }) 
       <div className="tema-login"><BotaoTema /></div>
       <form className="cartao" onSubmit={entrar}>
         <img src="/lapp-logo.png" alt="Lapp" />
-        <div className="login-titulo"><h1>Robô IHQ</h1><p className="pequeno">Entre com o seu usuário do painel.</p></div>
+        <div className="login-titulo"><h1>Robô IHQ</h1><p className="pequeno">Use o mesmo usuário e senha do apLIS.</p></div>
         <label className="campo">Usuário
           <input autoComplete="username" value={usuario} onChange={(e) => setUsuario(e.target.value)} required autoFocus />
         </label>
@@ -35,6 +35,8 @@ export default function Login({ aoEntrar }: { aoEntrar: (u: Usuario) => void }) 
           <input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
         </label>
         {erro && <div className="aviso erro" role="alert">{erro}</div>}
+        <p className="pequeno nota-login">A senha é conferida no apLIS e usada pelo robô só nas listas que você iniciar.
+          Ela não fica salva no painel.</p>
         <button className="botao primario" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
     </div>
