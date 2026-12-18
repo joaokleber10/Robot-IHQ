@@ -28,11 +28,21 @@ def ler_heartbeat() -> float | None:
     return max(0.0, datetime.now(timezone.utc).timestamp() - t)
 
 
+def confirmacao_forcada() -> bool:
+    """True se o worker foi iniciado com ROBO_CONFIRMAR=1 (vale acima da opção do painel)."""
+    try:
+        info = json.loads((get_settings().dados_dir / "worker.info").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return bool(info.get("confirmacao_forcada"))
+
+
 @router.get("/health")
 def health():
     idade = ler_heartbeat()
-    return {"ok": True, "modo": get_settings().robo_modo,
-            "worker_online": idade is not None and idade < 30, "worker_ultimo_sinal_s": idade}
+    online = idade is not None and idade < 30
+    return {"ok": True, "modo": get_settings().robo_modo, "worker_online": online,
+            "worker_ultimo_sinal_s": idade, "confirmacao_forcada": online and confirmacao_forcada()}
 
 
 @router.get("/etapas")

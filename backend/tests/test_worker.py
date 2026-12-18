@@ -297,3 +297,14 @@ def test_heartbeat_em_uso_nao_derruba_o_ciclo(espiao, monkeypatch):
     monkeypatch.undo()
     assert espiao.chamadas.count("preencher_tecnica") == 1
     assert "salvar_tecnica" in espiao.chamadas
+
+
+def test_health_mostra_confirmacao_forcada_pelo_servidor(espiao):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    assert c.get("/api/v1/health").json()["confirmacao_forcada"] is False
+    worker(espiao, confirmar=True).heartbeat()
+    assert c.get("/api/v1/health").json()["confirmacao_forcada"] is True
+    worker(espiao, confirmar=False).heartbeat()
+    assert c.get("/api/v1/health").json()["confirmacao_forcada"] is False

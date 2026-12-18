@@ -41,4 +41,4 @@ export interface Config {
   confirmar_gravacoes: boolean; pausar_apos_erros_seguidos: number; patologista_supervisor: string
 }
 
-export interface Saude { ok: boolean; modo: string; worker_online: boolean; worker_ultimo_sinal_s: number | null }
+export interface Saude { ok: boolean; modo: string; worker_online: boolean; worker_ultimo_sinal_s: number | null; confirmacao_forcada?: boolean }

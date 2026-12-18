@@ -48,6 +48,7 @@ class Worker:
         self._execucao_executor: int | None = None
         self._ultima_limpeza = 0.0
         self._formulario_de: int | None = None  # caso cujo formulário da Técnica está aberto e não salvo
+        self._info_gravada = False
 
     # ------------------------------------------------------------------ infraestrutura
 
@@ -58,6 +59,10 @@ class Worker:
         try:
             tmp.write_text(str(datetime.now(timezone.utc).timestamp()))
             tmp.replace(arq)
+            if not self._info_gravada:  # a API lê para mostrar no painel se a confirmação é obrigatória
+                (self.s.dados_dir / "worker.info").write_text(
+                    json.dumps({"confirmacao_forcada": self.forcar_confirmacao}), encoding="utf-8")
+                self._info_gravada = True
         except OSError:  # no Windows o replace falha se a API estiver lendo o arquivo nesse instante
             log.debug("Heartbeat não gravado nesta volta", exc_info=True)
 
