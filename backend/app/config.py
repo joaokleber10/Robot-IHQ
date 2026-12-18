@@ -56,7 +56,7 @@ class Settings:
     # "simulacao" (padrão): o worker NÃO abre o apLIS, só simula as etapas.
     # "real": opera o apLIS, sempre pedindo confirmação no painel antes de cada gravação.
     robo_modo: str = field(default_factory=lambda: os.environ.get("ROBO_MODO", "simulacao"))
-    # usuários do apLIS que entram no painel como administradores (ex.: APLIS_ADMINS=joao.kleber,lucas)
+    # usuários do apLIS que entram no painel como administradores (ex.: APLIS_ADMINS=joao.kleber,lucas; "*" = todos)
     aplis_admins: list[str] = field(default_factory=lambda: [u.lower() for u in _lista(os.environ.get("APLIS_ADMINS", ""))])
     admin_usuario: str = field(default_factory=lambda: os.environ.get("ADMIN_USUARIO", "admin"))
     admin_senha_inicial: str = field(default_factory=lambda: os.environ.get("ADMIN_SENHA_INICIAL", ""), repr=False)
