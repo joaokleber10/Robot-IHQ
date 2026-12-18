@@ -20,11 +20,12 @@ ETAPAS: tuple[Etapa, ...] = (
     Etapa("Incluir lâminas do painel", "Técnica", False),
     Etapa("Salvar a Técnica", "Técnica", True),
     Etapa("Mudar status para Microscopia", "Técnica", True),
+    Etapa("Preencher diagnóstico e laudo microscópico", "Microscopia", True),
     Etapa("Marcar interpretação dos anticorpos", "Microscopia", True),
     Etapa("Conferir status final", "API", False),
 )
 
-VALIDAR, LER_LAUDO, ADMISSAO, STATUS_IMUNO, PREENCHER, LAMINAS, SALVAR, STATUS_MICRO, INTERPRETAR, CONFERIR = range(len(ETAPAS))
+VALIDAR, LER_LAUDO, ADMISSAO, STATUS_IMUNO, PREENCHER, LAMINAS, SALVAR, STATUS_MICRO, DIAGNOSTICO, INTERPRETAR, CONFERIR = range(len(ETAPAS))
 
 
 def proxima_etapa(etapa_atual: int, formulario_aberto: bool = True) -> int:

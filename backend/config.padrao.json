@@ -8,6 +8,8 @@
   "patologista_supervisor": "Lucas Neves de Martins Moraes",
   "status_tecnica": "Imunopatologia",
   "status_final": "Microscopia",
+  "diagnostico_micro": "2 - CEC",
+  "modelo_laudo_micro": "@IHQ-Geral",
   "interpretacao_primeira": "Negativo",
   "interpretacao_demais": "Positivo",
   "painel_anticorpos": [
@@ -46,7 +48,10 @@
     "botao_imuno_micro": "#divBtnImuno",
     "imuno_linhas": "#divImuno tr[idlamina]",
     "imuno_interpretacao": "input.int",
-    "imuno_salvar": "#ihq_sal"
+    "imuno_salvar": "#ihq_sal",
+    "diag_micro": "#DesDiagnostico",
+    "laudo_micro": "#divLaudoMicro",
+    "gravar_diagnostico": "#btnGravar"
   },
   "_calibrar": []
 }

@@ -99,7 +99,7 @@ export default function Inicio() {
             <li><strong>Você confere a lista</strong>O robô lê o arquivo e mostra os casos antes de começar.</li>
             <li><strong>Checa se já existe IHQ</strong>Se o caso já tem IHQ aberta no apLIS, não cria outra.</li>
             <li><strong>Abre e prepara a IHQ</strong>Usa o supervisor e a 1ª topografia do laudo, inclui as lâminas do painel.</li>
-            <li><strong>Leva até a Microscopia</strong>Marca a interpretação dos anticorpos. Não assina o laudo.</li>
+            <li><strong>Leva até a Microscopia</strong>Preenche diagnóstico e laudo microscópico e marca a interpretação dos anticorpos. Não assina o laudo.</li>
             <li><strong>Relatório no fim</strong>Baixe o que deu certo, os pendentes e os erros. Erros seguidos pausam a fila.</li>
           </ol>
         </section>
