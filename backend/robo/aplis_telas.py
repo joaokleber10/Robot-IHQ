@@ -525,14 +525,14 @@ class AplisTelas:
             raise ErroRobo("tela", "O campo \"Diagnóstico Microscópico\" não apareceu (topografia não selecionada?).")
         laudo_div = self.page.locator(self.sel.get("laudo_micro", "#divLaudoMicro")).first
         trecho = sem_acento(" ".join(laudo_origem.split())[:40])
-        diag_ok = sem_acento(diagnostico) in sem_acento(self._valor(diag))
+        num, busca = self._numero_e_texto(diagnostico)
+        diag_ok = sem_acento(busca) in sem_acento(self._valor(diag))
         laudo_ok = bool(trecho) and trecho in sem_acento(" ".join((laudo_div.inner_text() or "").split()))
         if diag_ok and laudo_ok:
             return False
         if not diag_ok:
-            busca = diagnostico.split("-", 1)[-1].strip() or diagnostico  # "2 - CEC" -> digita "CEC"
-            self._auto(diag, busca, escolher=diagnostico)
-            if sem_acento(diagnostico) not in sem_acento(self._valor(diag)):
+            self._escolher_numerado(diag, busca, num)
+            if sem_acento(busca) not in sem_acento(self._valor(diag)):
                 raise ErroRobo("dado_ausente", f"Diagnóstico \"{diagnostico}\" não encontrado na lista do apLIS.")
         if not laudo_ok:
             antes = laudo_div.inner_text() or ""
@@ -559,6 +559,51 @@ class AplisTelas:
         self.page.wait_for_timeout(800)
         self._fechar_avisos()
         return True
+
+    @staticmethod
+    def _numero_e_texto(valor: str) -> tuple[int | None, str]:
+        """"2 - CEC" -> (2, "CEC"): o número é a posição na lista do apLIS, que repete o código com e sem descrição."""
+        m = re.match(r"\s*(\d+)\s*-\s*(.+)", valor or "")
+        return (int(m.group(1)), m.group(2).strip()) if m else (None, (valor or "").strip())
+
+    def _escolher_numerado(self, campo, busca: str, numero: int | None) -> None:
+        """Digita `busca` e escolhe a opção nº `numero` da lista (os itens vêm como "2CEC - Carcinoma...",
+        número grudado no código; mapeado em 18/12 na 726-5143)."""
+        alvo = sem_acento(busca)
+        campo.click()
+        try:
+            campo.fill("")
+        except Exception:  # noqa: BLE001
+            pass
+        campo.type(busca, delay=60)
+        for _ in range(16):
+            self.page.wait_for_timeout(700)
+            opcoes = self.page.locator(SUGESTOES)
+            itens: list[tuple[int, str]] = []
+            for i in range(min(opcoes.count(), 50)):
+                try:
+                    itens.append((i, sem_acento(opcoes.nth(i).inner_text())))
+                except Exception:  # noqa: BLE001
+                    continue
+            if not itens:
+                continue
+            escolhido = None
+            for i, t in itens:
+                m = re.match(r"(\d+)\s*-?\s*(.*)", t, re.S)
+                if numero is None:
+                    if t.startswith(alvo):
+                        escolhido = i
+                        break
+                elif m and int(m.group(1)) == numero and m.group(2).startswith(alvo):
+                    escolhido = i
+                    break
+            if escolhido is None and numero is not None and len(itens) >= numero and alvo in itens[numero - 1][1]:
+                escolhido = itens[numero - 1][0]  # lista sem número no texto: vale a posição
+            if escolhido is not None:
+                opcoes.nth(escolhido).click()
+                self.page.wait_for_timeout(400)
+                return
+        raise ErroRobo("dado_ausente", f"A opção {numero or ''} \"{busca}\" não apareceu na lista do apLIS.")
 
     def _modelo_laudo(self, laudo_div, modelo: str) -> None:
         """Digita "@" no editor e escolhe o modelo (ex.: @IHQ-Geral) na lista que abre."""
