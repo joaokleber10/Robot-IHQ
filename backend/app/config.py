@@ -70,7 +70,11 @@ def carregar_config(caminho: Path | None = None) -> dict:
         cfg = json.loads(Path(caminho).read_text(encoding="utf-8"))
     # Chaves novas da versão atual que ainda não existem no arquivo salvo vêm do padrão
     padrao = json.loads(CONFIG_PADRAO.read_text(encoding="utf-8"))
-    return {**padrao, **cfg}
+    junto = {**padrao, **cfg}
+    # Seletores novos (ex.: de uma etapa nova) também vêm do padrão; os já salvos continuam valendo.
+    if isinstance(padrao.get("seletores"), dict) and isinstance(cfg.get("seletores"), dict):
+        junto["seletores"] = {**padrao["seletores"], **cfg["seletores"]}
+    return junto
 
 
 def salvar_config_editavel(novos: dict, caminho: Path | None = None) -> dict:
