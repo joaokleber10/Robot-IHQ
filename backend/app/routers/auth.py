@@ -36,20 +36,12 @@ def login(dados: Login, response: Response, session: Session = Depends(get_sessi
         except credenciais.AplisIndisponivel:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                                 "O apLIS não respondeu para conferir o login. Tente de novo em instantes.") from None
-        admin = dados.usuario.lower() in get_settings().aplis_admins
-        if not u:  # primeiro acesso de quem usa o apLIS: vira operador do painel (ou admin, se em APLIS_ADMINS)
-            u = Usuario(nome=dados.usuario, senha_hash="!", papel=Papel.admin if admin else Papel.operador,
-                        origem="aplis")
+        if not u:  # primeiro acesso de quem usa o apLIS: vira operador do painel
+            u = Usuario(nome=dados.usuario, senha_hash="!", papel=Papel.operador, origem="aplis")
             session.add(u)
             session.commit()
             session.refresh(u)
-            log.info("Novo usuário do painel pelo login do apLIS: %s (%s)", u.nome, u.papel.value)
-        elif admin and u.papel != Papel.admin:
-            u.papel = Papel.admin
-            session.add(u)
-            session.commit()
-            session.refresh(u)
-            log.info("Usuário %s promovido a administrador (APLIS_ADMINS)", u.nome)
+            log.info("Novo usuário do painel pelo login do apLIS: %s", u.nome)
         credenciais.guardar_na_sessao(u.id, dados.usuario, dados.senha, DURACAO_S)
     response.set_cookie(COOKIE, criar_token(u.id), max_age=DURACAO_S, httponly=True, samesite="lax",
                         secure=get_settings().cookie_seguro, path="/")
