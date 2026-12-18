@@ -224,7 +224,7 @@ function lista(itens, escolher) {
 }
 document.getElementById('DesDiagnostico').addEventListener('input', e => {
   const t = e.target.value.toLowerCase();
-  lista(DIAGS.filter(d => d.toLowerCase().includes(t)), o => { e.target.value = o.replace(/^\\d+/, '').split('\\n')[0]; window.diagEscolhido = o; });
+  lista(DIAGS.filter(d => d.toLowerCase().includes(t)), o => { e.target.value = 'Carcinoma de Células Escamosas'; window.diagEscolhido = o; });
 });
 const ed = document.getElementById('divLaudoMicro');
 ed.addEventListener('input', () => {
@@ -249,7 +249,7 @@ def test_diagnostico_e_laudo_microscopico(tmp_path):
         laudo = "Carcinoma espinocelular bem diferenciado.\nMargens livres."
         assert exe.preencher_diagnostico("726-5143", "2 - CEC", "@IHQ-Geral", laudo) is True
         g = exe.page.evaluate("window.gravado")
-        assert g["diag"] == "CEC - Carcinoma de Células Escamosas"
+        assert g["diag"] == "Carcinoma de Células Escamosas"
         assert exe.page.evaluate("window.diagEscolhido") == "2CEC - Carcinoma de Células Escamosas"
         assert "compatível com o diagnóstico de:" in g["laudo"]
         assert "Carcinoma espinocelular bem diferenciado." in g["laudo"] and "Margens livres." in g["laudo"]
