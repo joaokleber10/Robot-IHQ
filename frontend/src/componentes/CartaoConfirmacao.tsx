@@ -31,8 +31,8 @@ export default function CartaoConfirmacao({ caso, aoResponder }: { caso: Caso; a
 
   return (
     <section className="cartao confirmar" aria-live="polite">
-      <div className="sobretitulo" style={{ color: 'var(--atencao)' }}>Aguardando sua confirmação</div>
-      <h2 style={{ marginTop: 6 }}>
+      <div className="sobretitulo">Aguardando sua confirmação</div>
+      <h2>
         {nome} · <Link to={`/casos/${caso.id}`} className="mono">{caso.original}</Link>
         {caso.ihq_criada && <> → <span className="mono">{caso.ihq_criada}</span></>}
       </h2>
@@ -43,11 +43,11 @@ export default function CartaoConfirmacao({ caso, aoResponder }: { caso: Caso; a
         {nome.includes('Salvar') ? <> e as lâminas: <strong>{caso.anticorpos.join(', ')}</strong></> : null}.
       </p>
       {ultimo?.tem_captura && <img src={api.capturaUrl(ultimo.id)} alt="Tela do apLIS antes de gravar" />}
-      <div className="acoes" style={{ marginTop: 14 }}>
+      <div className="acoes">
         <button className="botao primario" disabled={enviando} onClick={() => responder(true)}>Liberar gravação</button>
         <button className="botao perigo" disabled={enviando} onClick={() => responder(false)}>Recusar e marcar erro</button>
       </div>
-      {erro && <div className="aviso erro" style={{ marginTop: 10 }}>{erro}</div>}
+      {erro && <div className="aviso erro">{erro}</div>}
     </section>
   )
 }

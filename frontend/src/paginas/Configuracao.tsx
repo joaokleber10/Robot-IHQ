@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, mensagemErro } from '../api'
+import Cabecalho from '../componentes/Cabecalho'
+import Icone from '../componentes/Icone'
 import { useSessao } from '../contexto'
 import type { Config, Usuario } from '../tipos'
 
@@ -50,75 +52,106 @@ export default function Configuracao() {
 
   return (
     <>
-      <div className="cabeca"><div><div className="sobretitulo">Robô IHQ</div><h1>Painel e configurações</h1>
-        {!admin && <p className="sub">Só administradores alteram estas configurações.</p>}</div></div>
+      <Cabecalho trilha="Painel e configurações" titulo="Como o robô trabalha"
+        descricao={admin ? 'As mudanças valem para as próximas listas enviadas.' : 'Só administradores alteram estas configurações.'} />
       {msg && <div className={`aviso ${msg.tipo}`} role="status">{msg.texto}</div>}
 
-      <form className="duas" onSubmit={salvar}>
+      <form className="config" onSubmit={salvar}>
         <section className="cartao">
-          <h2>Painel de anticorpos</h2>
-          <p className="pequeno">Uma lâmina por anticorpo, nesta ordem, em todos os casos.</p>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="cartao-cabeca">
+            <div><h2>Painel de anticorpos</h2><p>Uma lâmina por anticorpo, nesta ordem, em todos os casos. Na Microscopia, o 1º
+              recebe Negativo e os demais Positivo.</p></div>
+            <span className="contagem">{cfg.painel_anticorpos.length}</span>
+          </div>
+          <ol className="lista-anticorpos">
             {cfg.painel_anticorpos.map((a, i) => (
-              <li key={a} className="chip" style={{ justifyContent: 'space-between', borderRadius: 10 }}>
-                <span>{i + 1}. {a}</span>
-                {admin && <span>
-                  <button type="button" aria-label={`Subir ${a}`} onClick={() => mover(i, -1)}>↑</button>
-                  <button type="button" aria-label={`Descer ${a}`} onClick={() => mover(i, 1)}>↓</button>
-                  <button type="button" aria-label={`Remover ${a}`}
-                    onClick={() => setCfg({ ...cfg, painel_anticorpos: cfg.painel_anticorpos.filter((x) => x !== a) })}>×</button>
+              <li key={a}>
+                <span className="ordem">{i + 1}</span>
+                <span className="nome">{a}</span>
+                {admin && <span className="botoes">
+                  <button type="button" className="botao-icone" aria-label={`Subir ${a}`} disabled={i === 0}
+                    onClick={() => mover(i, -1)}><Icone nome="cima" tamanho={16} /></button>
+                  <button type="button" className="botao-icone" aria-label={`Descer ${a}`}
+                    disabled={i === cfg.painel_anticorpos.length - 1} onClick={() => mover(i, 1)}><Icone nome="baixo" tamanho={16} /></button>
+                  <button type="button" className="botao-icone perigo" aria-label={`Remover ${a}`}
+                    onClick={() => setCfg({ ...cfg, painel_anticorpos: cfg.painel_anticorpos.filter((x) => x !== a) })}>
+                    <Icone nome="lixo" tamanho={16} /></button>
                 </span>}
               </li>
             ))}
-          </ul>
+          </ol>
           {admin && <div className="linha-form">
-            <label className="campo">Novo anticorpo<input value={novoAc} onChange={(e) => setNovoAc(e.target.value)} /></label>
+            <label className="campo"><span className="visualmente-oculto">Novo anticorpo</span>
+              <input placeholder="Nome como no cadastro do apLIS" value={novoAc} onChange={(e) => setNovoAc(e.target.value)} /></label>
             <button type="button" className="botao" disabled={!novoAc.trim() || cfg.painel_anticorpos.includes(novoAc.trim())}
               onClick={() => { setCfg({ ...cfg, painel_anticorpos: [...cfg.painel_anticorpos, novoAc.trim()] }); setNovoAc('') }}>
-              Incluir</button>
+              <Icone nome="mais" tamanho={16} />Incluir</button>
           </div>}
         </section>
-        <section className="cartao" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2>Parâmetros</h2>
-          <label className="campo">Patologista supervisor de todas as IHQs (vazio = o do laudo de origem)
-            <input value={cfg.patologista_supervisor} disabled={!admin}
-              onChange={(e) => setCfg({ ...cfg, patologista_supervisor: e.target.value })} />
-          </label>
-          <label className="campo">Modelo do parecer macroscópico ({'{original}'} vira o número do caso)
-            <textarea value={cfg.modelo_parecer} disabled={!admin}
-              onChange={(e) => setCfg({ ...cfg, modelo_parecer: e.target.value })} />
-          </label>
-          <div className="linha-form">
-            <label className="campo">Espera máxima por tela (segundos)
-              <input type="number" min={2} max={120} value={cfg.tempo_espera_ms / 1000} disabled={!admin}
-                onChange={(e) => setCfg({ ...cfg, tempo_espera_ms: Number(e.target.value) * 1000 })} />
-            </label>
-            <label className="campo">Novas tentativas em falha temporária
-              <input type="number" min={0} max={5} value={cfg.max_tentativas} disabled={!admin}
-                onChange={(e) => setCfg({ ...cfg, max_tentativas: Number(e.target.value) })} />
-            </label>
-          </div>
-          <label className="pequeno" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <input type="checkbox" checked={cfg.confirmar_gravacoes} disabled={!admin}
-              onChange={(e) => setCfg({ ...cfg, confirmar_gravacoes: e.target.checked })} />
-            <span><strong>Pedir confirmação antes de cada gravação no apLIS.</strong> Desligado, o robô processa a lista
-              inteira sozinho. Ligue durante a calibração ou para acompanhar casos específicos.</span>
-          </label>
-          <label className="campo">Pausar depois de quantos casos seguidos com erro (0 = nunca)
-            <input type="number" min={0} max={50} value={cfg.pausar_apos_erros_seguidos} disabled={!admin}
-              onChange={(e) => setCfg({ ...cfg, pausar_apos_erros_seguidos: Number(e.target.value) })} />
-          </label>
-          {admin && <div className="acoes"><button className="botao primario">Salvar configurações</button></div>}
-        </section>
+
+        <div className="coluna">
+          <section className="cartao">
+            <div className="cartao-cabeca"><div><h2>Preenchimento da Técnica</h2><p>O que o robô escreve em cada IHQ.</p></div></div>
+            <div className="campos">
+              <label className="campo">Patologista supervisor
+                <input value={cfg.patologista_supervisor} disabled={!admin}
+                  onChange={(e) => setCfg({ ...cfg, patologista_supervisor: e.target.value })} />
+                <small>Vazio usa o patologista do laudo de origem.</small>
+              </label>
+              <label className="campo">Modelo do parecer macroscópico
+                <textarea value={cfg.modelo_parecer} disabled={!admin}
+                  onChange={(e) => setCfg({ ...cfg, modelo_parecer: e.target.value })} />
+                <small><code>{'{original}'}</code> vira o número do caso de origem.</small>
+              </label>
+            </div>
+          </section>
+
+          <section className="cartao">
+            <div className="cartao-cabeca"><div><h2>Execução</h2><p>Segurança e tolerância a falhas.</p></div></div>
+            <div className="campos">
+              <label className={`interruptor ${cfg.confirmar_gravacoes ? 'ligado' : ''}`}>
+                <input type="checkbox" role="switch" checked={cfg.confirmar_gravacoes} disabled={!admin}
+                  onChange={(e) => setCfg({ ...cfg, confirmar_gravacoes: e.target.checked })} />
+                <span className="trilho" aria-hidden="true"><span /></span>
+                <span><strong>Pedir confirmação antes de cada gravação</strong>
+                  <small>Desligado, o robô processa a lista inteira sozinho. Ligue para calibrar ou acompanhar casos.</small></span>
+              </label>
+              <div className="tres">
+                <label className="campo">Espera por tela
+                  <span className="com-sufixo"><input type="number" min={2} max={120} value={cfg.tempo_espera_ms / 1000} disabled={!admin}
+                    onChange={(e) => setCfg({ ...cfg, tempo_espera_ms: Number(e.target.value) * 1000 })} /><em>s</em></span>
+                </label>
+                <label className="campo">Novas tentativas
+                  <input type="number" min={0} max={5} value={cfg.max_tentativas} disabled={!admin}
+                    onChange={(e) => setCfg({ ...cfg, max_tentativas: Number(e.target.value) })} />
+                </label>
+                <label className="campo">Pausar após erros
+                  <span className="com-sufixo"><input type="number" min={0} max={50} value={cfg.pausar_apos_erros_seguidos}
+                    disabled={!admin} onChange={(e) => setCfg({ ...cfg, pausar_apos_erros_seguidos: Number(e.target.value) })} />
+                    <em>casos</em></span>
+                </label>
+              </div>
+              <small className="pequeno">Tentativas valem só para falhas temporárias. Pausar com 0 desliga a pausa automática.</small>
+            </div>
+          </section>
+        </div>
+
+        {admin && <div className="barra-salvar"><span className="pequeno">Revise antes de salvar.</span>
+          <button className="botao primario"><Icone nome="check" tamanho={16} />Salvar configurações</button></div>}
       </form>
 
       {admin && (
         <section className="cartao">
-          <h2>Usuários do painel</h2>
-          <table className="tabela"><tbody>
-            {usuarios.map((u) => <tr key={u.id}><td>{u.nome}</td><td>{u.papel === 'admin' ? 'Administrador' : 'Operador'}</td></tr>)}
-          </tbody></table>
-          <form className="linha-form" onSubmit={criarUsuario} style={{ marginTop: 14 }}>
+          <div className="cartao-cabeca"><div><h2>Usuários do painel</h2><p>Quem pode enviar listas e acompanhar o robô.</p></div></div>
+          <ul className="lista-usuarios">
+            {usuarios.map((u) => (
+              <li key={u.id}><span className="avatar" aria-hidden="true">{u.nome.slice(0, 2).toUpperCase()}</span>
+                <strong>{u.nome}</strong>
+                <span className={`selo ${u.papel === 'admin' ? 'ativo' : 'neutro'}`}>{u.papel === 'admin' ? 'Administrador' : 'Operador'}</span>
+              </li>
+            ))}
+          </ul>
+          <form className="linha-form" onSubmit={criarUsuario}>
             <label className="campo">Nome<input value={nu.nome} onChange={(e) => setNu({ ...nu, nome: e.target.value })} required /></label>
             <label className="campo">Senha (mín. 8)<input type="password" autoComplete="new-password" value={nu.senha} minLength={8}
               onChange={(e) => setNu({ ...nu, senha: e.target.value })} required /></label>
@@ -126,7 +159,7 @@ export default function Configuracao() {
               <select value={nu.papel} onChange={(e) => setNu({ ...nu, papel: e.target.value })}>
                 <option value="operador">Operador</option><option value="admin">Administrador</option>
               </select></label>
-            <button className="botao">Criar usuário</button>
+            <button className="botao"><Icone nome="usuario" tamanho={16} />Criar usuário</button>
           </form>
         </section>
       )}
