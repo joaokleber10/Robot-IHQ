@@ -36,7 +36,8 @@ def login(dados: Login, response: Response, session: Session = Depends(get_sessi
         except credenciais.AplisIndisponivel:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                                 "O apLIS não respondeu para conferir o login. Tente de novo em instantes.") from None
-        admin = dados.usuario.lower() in get_settings().aplis_admins
+        admins = get_settings().aplis_admins
+        admin = "*" in admins or dados.usuario.lower() in admins  # "*": todo login do apLIS é admin
         if not u:  # primeiro acesso de quem usa o apLIS: vira operador do painel (ou admin, se em APLIS_ADMINS)
             u = Usuario(nome=dados.usuario, senha_hash="!", papel=Papel.admin if admin else Papel.operador,
                         origem="aplis")

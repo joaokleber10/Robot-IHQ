@@ -146,3 +146,11 @@ def test_aplis_admins_entra_como_administrador(cliente, aplis_aceita, monkeypatc
     if hasattr(get_settings, "cache_clear"):
         get_settings.cache_clear()
     assert entrar(cliente).json()["papel"] == "admin"
+
+
+def test_aplis_admins_asterisco_da_admin_a_todos(cliente, aplis_aceita, monkeypatch):
+    monkeypatch.setenv("APLIS_ADMINS", "*")
+    from app.config import get_settings
+    if hasattr(get_settings, "cache_clear"):
+        get_settings.cache_clear()
+    assert entrar(cliente).json()["papel"] == "admin"
