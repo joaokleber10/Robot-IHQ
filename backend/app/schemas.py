@@ -124,6 +124,8 @@ class ConfigEditavel(BaseModel):
     confirmar_gravacoes: bool = False
     # Pausa a execução depois de N casos seguidos com erro (0 = nunca), para um problema de tela não afetar a lista toda.
     pausar_apos_erros_seguidos: int = Field(default=3, ge=0, le=50)
+    # Patologista supervisor fixo para todas as IHQs (João, 18/12). Vazio = usa o patologista do laudo de origem.
+    patologista_supervisor: str = Field(default="", max_length=200)
 
     @field_validator("painel_anticorpos")
     @classmethod

@@ -259,8 +259,9 @@ class Worker:
         if etapa == LER_LAUDO:
             dados = exe.ler_laudo(caso.original)
             caso.topografias_encontradas = json.dumps(dados.topografias, ensure_ascii=False)
-            caso.patologista_supervisor = dados.patologista
-            if not dados.patologista:
+            fixo = (cfg.get("patologista_supervisor") or "").strip()
+            caso.patologista_supervisor = fixo or dados.patologista
+            if not caso.patologista_supervisor:
                 raise ErroRobo("dado_ausente", "O laudo de origem não informa o patologista responsável.")
             if caso.topografia:  # escolhida pelo operador no painel
                 return {"mensagem": f"Topografia escolhida no painel: {caso.topografia}."}

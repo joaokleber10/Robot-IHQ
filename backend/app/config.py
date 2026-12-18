@@ -16,7 +16,7 @@ CONFIG_PADRAO = RAIZ / "config.padrao.json"
 
 # Chaves do config.json que o painel pode alterar (RF-25). O resto só pelo arquivo.
 CHAVES_EDITAVEIS = {"painel_anticorpos", "modelo_parecer", "tempo_espera_ms", "max_tentativas",
-                    "confirmar_gravacoes", "pausar_apos_erros_seguidos"}
+                    "confirmar_gravacoes", "pausar_apos_erros_seguidos", "patologista_supervisor"}
 
 _lock = threading.Lock()
 
@@ -67,7 +67,10 @@ def carregar_config(caminho: Path | None = None) -> dict:
         if not caminho.exists():  # primeira execução: parte do padrão versionado
             caminho.parent.mkdir(parents=True, exist_ok=True)
             caminho.write_text(CONFIG_PADRAO.read_text(encoding="utf-8"), encoding="utf-8")
-        return json.loads(Path(caminho).read_text(encoding="utf-8"))
+        cfg = json.loads(Path(caminho).read_text(encoding="utf-8"))
+    # Chaves novas da versão atual que ainda não existem no arquivo salvo vêm do padrão
+    padrao = json.loads(CONFIG_PADRAO.read_text(encoding="utf-8"))
+    return {**padrao, **cfg}
 
 
 def salvar_config_editavel(novos: dict, caminho: Path | None = None) -> dict:
