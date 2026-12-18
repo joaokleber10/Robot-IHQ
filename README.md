@@ -48,7 +48,7 @@ receber uma IHQ 727 em 2027.
    repetidos entram uma vez, e o painel mostra avisos do que foi descartado.
 2. **Conferir:** remova ou adicione casos e clique em *Iniciar*.
 3. **Acompanhar:** os casos andam um por um. Se a confirmação estiver ligada, aparece um cartão amarelo para liberar (ou recusar) cada gravação.
-4. Casos com mais de uma topografia no laudo ficam **Pendentes**: abra o caso, escolha a topografia e ele volta para a fila.
+4. Com mais de uma topografia no laudo, o robô usa a **primeira** e anota as outras no caso. Casos pendentes ou com erro podem receber outra topografia no painel e voltar para a fila.
 5. No fim, baixe o **relatório CSV** e, se houver erros, use *Reprocessar erros*. O robô retoma da última etapa concluída.
 
 Etapas de cada caso: validar origem e checar IHQ existente (API) → ler patologista e topografia do laudo (API) →
@@ -71,7 +71,7 @@ cd frontend && npm install && npm run dev   # :5173, com proxy de /api para :800
 npm run lint && npm test && npm run build
 ```
 
-No simulador, o último dígito do caso escolhe o caminho: `0` já tem IHQ, `7` tem duas topografias,
+No simulador, o último dígito do caso escolhe o caminho: `0` já tem IHQ, `7` tem duas topografias (usa a primeira),
 `9` não existe no apLIS, os demais vão até a Microscopia.
 
 Requisitos completos: [docs/requisitos-robo-ihq.md](docs/requisitos-robo-ihq.md).

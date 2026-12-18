@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from app.aplis_client import AplisClient, AplisErro
+from app.aplis_client import AplisClient, AplisErro, situacao_atual
 from app.laudo import DadosLaudo, extrair
 
 from .erros import ErroRobo
@@ -113,7 +113,10 @@ class AplisTelas:
 
     def status_atual(self, ihq: str) -> str:
         dat = self._chamar_api(self._api.status, ihq)
-        return json.dumps(dat, ensure_ascii=False)  # o worker procura o nome do status no texto (calibrar)
+        atual = situacao_atual(dat)
+        if not atual:
+            raise ErroRobo("aplis", f"O histórico da {ihq} veio vazio na API.")
+        return atual
 
     # ------------------------------------------------------------------ utilidades de tela
 

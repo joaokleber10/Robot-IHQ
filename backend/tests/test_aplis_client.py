@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.aplis_client import AplisClient, AplisErro, cod_numerico
+from app.aplis_client import AplisClient, AplisErro, cod_requisicao, situacao_atual
 from app.laudo import extrair
 
 
@@ -27,24 +27,34 @@ def test_leitura_ok_e_formato_do_pedido():
         visto["auth"] = req.headers["authorization"]
         return httpx.Response(200, json={"dat": {"sucesso": 1, "idEvento": 50}})
     assert cliente(handler).status("126-10001")["idEvento"] == 50
-    assert visto["cmd"] == "requisicaoStatus" and visto["dat"] == {"codRequisicao": 12610001}
+    assert visto["cmd"] == "requisicaoStatus" and visto["dat"] == {"codRequisicao": "126-10001"}
     assert visto["auth"].startswith("Basic ")
 
 
 def test_erros_classificados():
     with pytest.raises(AplisErro) as e:
-        cliente(lambda r: httpx.Response(401)).status("126-1")
+        cliente(lambda r: httpx.Response(401)).status("126-10001")
     assert e.value.codigo == 401 and not e.value.transitorio
     with pytest.raises(AplisErro) as e:
-        cliente(lambda r: httpx.Response(503)).status("126-1")
+        cliente(lambda r: httpx.Response(503)).status("126-10001")
     assert e.value.transitorio
     with pytest.raises(AplisErro) as e:
-        cliente(lambda r: httpx.Response(200, json={"dat": {"sucesso": 0, "msgErro": "Requisição não encontrada"}})).status("126-1")
+        cliente(lambda r: httpx.Response(200, json={"dat": {"sucesso": 0, "msgErro": "Requisição não encontrada"}})).status("126-10001")
     assert "não encontrada" in str(e.value)
 
 
-def test_cod_numerico():
-    assert cod_numerico("126-17853") == 12617853
+def test_cod_requisicao_vai_como_texto():
+    assert cod_requisicao(" 126 - 17853 ") == "126-17853"
+    with pytest.raises(ValueError):
+        cod_requisicao("12617853")
+
+
+def test_situacao_atual_ignora_laudo_visualizado():
+    dat = {"historico": [{"id": 1, "descricao": "Admissão"}, {"id": 209, "descricao": "Imunopatologia"},
+                         {"id": 11, "descricao": "Laudo Concluído (Definitivo)"},
+                         {"id": 43, "descricao": "Laudo Visualizado na Web"}]}
+    assert situacao_atual(dat) == "Laudo Concluído (Definitivo)"
+    assert situacao_atual({"historico": []}) is None
 
 
 def test_extrair_laudo():

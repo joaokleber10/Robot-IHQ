@@ -108,17 +108,21 @@ def test_idempotencia_local_entre_execucoes(espiao):
     assert espiao.chamadas.count("criar_ihq") == 1
 
 
-def test_varias_topografias_fica_pendente_e_operador_escolhe(espiao, logado):
+def test_varias_topografias_usa_a_primeira(espiao):
     ex_id = nova_execucao("126-10007")
+    confirmar_tudo(worker(espiao), ex_id)
+    c = casos(ex_id)["126-10007"]
+    assert c.status == StatusCaso.ok and c.topografia == "Pele da região dorsal"
+    assert len(json.loads(c.topografias_encontradas)) == 2
+
+
+def test_operador_pode_trocar_topografia_de_caso_com_erro(espiao, logado):
+    ex_id = nova_execucao("126-10009")
     w = worker(espiao)
     confirmar_tudo(w, ex_id)
-    c = casos(ex_id)["126-10007"]
-    assert c.status == StatusCaso.pendente and len(json.loads(c.topografias_encontradas)) == 2
+    c = casos(ex_id)["126-10009"]
     r = logado.post(f"/api/v1/casos/{c.id}/topografia", json={"topografia": "Linfonodo axilar"})
     assert r.status_code == 200 and r.json()["status"] == "na_fila"
-    confirmar_tudo(w, ex_id)
-    c = casos(ex_id)["126-10007"]
-    assert c.status == StatusCaso.ok and c.topografia == "Linfonodo axilar"
 
 
 def test_nao_encontrado_vira_erro_e_segue_para_o_proximo(espiao):

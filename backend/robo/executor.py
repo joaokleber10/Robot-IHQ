@@ -34,7 +34,7 @@ class Simulador:
     O resultado depende do último dígito do caso, para dar para ver todos os
     caminhos no painel:
       termina em 0 -> já tem IHQ aberta (já existente)
-      termina em 7 -> laudo com duas topografias (pendente de escolha)
+      termina em 7 -> laudo com duas topografias (usa a primeira)
       termina em 9 -> não encontrado no apLIS (erro)
       demais       -> segue até a Microscopia
     """
