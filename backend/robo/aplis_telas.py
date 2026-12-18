@@ -191,6 +191,7 @@ class AplisTelas:
                     raise ErroRobo("login", "O apLIS pediu a unidade e o LAPP não está escolhido. Escolha na janela "
                                             "do robô e retome.")
                 self._confirmar(m)
+                log.info("Caixa \"Selecione a sua Unidade\" confirmada com %s.", self.cfg.get("unidade", "LAPP"))
                 self.page.wait_for_timeout(500)
                 continue
             if not re.search(r"nao esta em um status|aberta recentemente|atencao|aviso", txt):
