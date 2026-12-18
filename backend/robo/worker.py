@@ -53,8 +53,11 @@ class Worker:
         self.s.dados_dir.mkdir(parents=True, exist_ok=True)
         arq = self.s.dados_dir / "worker.heartbeat"
         tmp = arq.with_suffix(".tmp")
-        tmp.write_text(str(datetime.now(timezone.utc).timestamp()))
-        tmp.replace(arq)
+        try:
+            tmp.write_text(str(datetime.now(timezone.utc).timestamp()))
+            tmp.replace(arq)
+        except OSError:  # no Windows o replace falha se a API estiver lendo o arquivo nesse instante
+            log.debug("Heartbeat não gravado nesta volta", exc_info=True)
 
     def _log(self, ex_id: int, **dados) -> None:
         """Log estruturado por execução (RF-21). Só números de caso, sem dados de paciente."""
@@ -74,9 +77,12 @@ class Worker:
             if not pasta.exists():
                 continue
             for arq in pasta.rglob("*"):
-                if arq.is_file() and arq.stat().st_mtime < limite:
-                    arq.unlink(missing_ok=True)
-                    n += 1
+                try:
+                    if arq.is_file() and arq.stat().st_mtime < limite:
+                        arq.unlink(missing_ok=True)
+                        n += 1
+                except OSError:  # arquivo em uso (Windows): tenta na próxima limpeza
+                    continue
         return n
 
     def _captura(self, caso: Caso, etapa: int, motivo: str) -> str | None:
@@ -188,8 +194,9 @@ class Worker:
                 if not self.ciclo():
                     time.sleep(intervalo)
             except Exception:  # noqa: BLE001
+                # Erros do apLIS são tratados dentro de _passo. Aqui só caem falhas de infraestrutura
+                # (arquivo, banco): o navegador fica aberto para não perder o formulário não salvo.
                 log.exception("Erro no ciclo do worker")
-                self._fechar_executor()
                 time.sleep(5)
 
     # ------------------------------------------------------------------ uma etapa

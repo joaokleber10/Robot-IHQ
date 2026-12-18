@@ -269,3 +269,30 @@ def test_status_micro_ja_aplicado_nao_muda_de_novo(espiao):
         w.ciclo()
     assert "mudar_status" not in espiao.chamadas
     assert casos(ex_id)["126-10001"].status == StatusCaso.ok
+
+
+def test_heartbeat_em_uso_nao_derruba_o_ciclo(espiao, monkeypatch):
+    """Windows: o replace do heartbeat falha se a API estiver lendo o arquivo. Isso não pode fechar
+    o navegador nem fazer o robô refazer o formulário já liberado."""
+    from pathlib import Path
+    from app.etapas import SALVAR
+    ex_id = nova_execucao("126-10001")
+    w = worker(espiao)
+    for _ in range(60):
+        w.ciclo()
+        c = casos(ex_id)["126-10001"]
+        if c.status == StatusCaso.aguardando_confirmacao:
+            if c.aguardando_etapa == SALVAR:
+                break
+            with Session(get_engine()) as s:
+                sv.emitir(s, TipoComando.confirmar, ex_id, "joao", caso_id=c.id, etapa=c.aguardando_etapa)
+    with Session(get_engine()) as s:
+        sv.emitir(s, TipoComando.confirmar, ex_id, "joao", caso_id=c.id, etapa=SALVAR)
+
+    def falha(self, alvo):
+        raise PermissionError("arquivo em uso")
+    monkeypatch.setattr(Path, "replace", falha)
+    w.ciclo()
+    monkeypatch.undo()
+    assert espiao.chamadas.count("preencher_tecnica") == 1
+    assert "salvar_tecnica" in espiao.chamadas
