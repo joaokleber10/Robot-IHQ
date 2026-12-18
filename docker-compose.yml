@@ -1,0 +1,42 @@
+# Robô IHQ: painel (nginx) + API (FastAPI) + worker (Playwright), dados em volume.
+# Uso: cp .env.exemplo .env  (preencha)  &&  docker compose up -d --build
+services:
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      ROBO_MODO: ${ROBO_MODO:-simulacao}
+    volumes:
+      - dados:/dados
+    restart: unless-stopped
+
+  robo:
+    build: ./backend
+    env_file: .env
+    environment:
+      ROBO_MODO: ${ROBO_MODO:-simulacao}
+    command: ["python", "-m", "robo"]
+    volumes:
+      - dados:/dados
+    shm_size: 1gb
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time,pathlib,sys;sys.exit(time.time()-float(pathlib.Path('/dados/worker.heartbeat').read_text())>60)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      # Só na rede interna do laboratório: troque pelo IP do servidor (ex.: 192.168.0.10:8080:8080)
+      - "${PAINEL_PORTA:-127.0.0.1:8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  dados:
