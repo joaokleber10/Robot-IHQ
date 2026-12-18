@@ -339,9 +339,19 @@ class AplisTelas:
         usuario = self.page.locator("input#login:visible").first
         if not usuario.count():
             usuario = self.page.locator("xpath=(//input[(@type='text' or @type='email' or not(@type)) and not(@type='hidden')])[1]").first
-        usuario.fill(self._usuario)
-        senha.fill(self._senha)
-        senha.press("Enter")
+        # Mapeado em 18/12: o campo de senha troca cada letra por "•" e guarda a senha real a cada TECLA.
+        # Com fill() a senha escondida ficava vazia e o apLIS nem enviava. Por isso digita tecla por tecla.
+        usuario.fill("")
+        usuario.press_sequentially(self._usuario, delay=40)
+        senha.click()
+        senha.fill("")
+        senha.press_sequentially(self._senha, delay=40)
+        enviar = self.page.locator(self.sel.get("login_enviar", "button:has-text('Enviar'):visible, "
+                                                "input[type='submit']:visible, input[value='Enviar']:visible"))
+        if enviar.count():
+            enviar.first.click()
+        else:
+            senha.press("Enter")
         try:
             self.page.wait_for_url(re.compile(r".*/areas/.*"), timeout=60000)
         except Exception as e:  # noqa: BLE001
