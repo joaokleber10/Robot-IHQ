@@ -526,14 +526,17 @@ class AplisTelas:
         laudo_div = self.page.locator(self.sel.get("laudo_micro", "#divLaudoMicro")).first
         trecho = sem_acento(" ".join(laudo_origem.split())[:40])
         num, busca = self._numero_e_texto(diagnostico)
-        diag_ok = sem_acento(busca) in sem_acento(self._valor(diag))
+        diag_ok = bool(self._valor(diag))  # IHQ nova vem vazia; preenchido = etapa refeita
         laudo_ok = bool(trecho) and trecho in sem_acento(" ".join((laudo_div.inner_text() or "").split()))
         if diag_ok and laudo_ok:
             return False
         if not diag_ok:
-            self._escolher_numerado(diag, busca, num)
-            if sem_acento(busca) not in sem_acento(self._valor(diag)):
-                raise ErroRobo("dado_ausente", f"Diagnóstico \"{diagnostico}\" não encontrado na lista do apLIS.")
+            item = self._escolher_numerado(diag, busca, num)
+            valor = sem_acento(self._valor(diag))
+            # O apLIS pode pôr no campo o código ("CEC") ou só a descrição ("Carcinoma de Células Escamosas").
+            if not valor or valor not in item and not any(p in valor for p in item.split(" - ") if len(p) > 2):
+                raise ErroRobo("tela", f"Escolhi \"{diagnostico}\" na lista, mas o campo ficou com \"{self._valor(diag)}\".")
+            log.info("Diagnóstico Microscópico: campo ficou com %r", self._valor(diag))
         if not laudo_ok:
             antes = laudo_div.inner_text() or ""
             if antes.strip():
@@ -566,7 +569,7 @@ class AplisTelas:
         m = re.match(r"\s*(\d+)\s*-\s*(.+)", valor or "")
         return (int(m.group(1)), m.group(2).strip()) if m else (None, (valor or "").strip())
 
-    def _escolher_numerado(self, campo, busca: str, numero: int | None) -> None:
+    def _escolher_numerado(self, campo, busca: str, numero: int | None) -> str:
         """Digita `busca` e escolhe a opção nº `numero` da lista (os itens vêm como "2CEC - Carcinoma...",
         número grudado no código; mapeado em 18/12 na 726-5143)."""
         alvo = sem_acento(busca)
@@ -600,9 +603,10 @@ class AplisTelas:
             if escolhido is None and numero is not None and len(itens) >= numero and alvo in itens[numero - 1][1]:
                 escolhido = itens[numero - 1][0]  # lista sem número no texto: vale a posição
             if escolhido is not None:
+                texto = dict(itens)[escolhido]
                 opcoes.nth(escolhido).click()
-                self.page.wait_for_timeout(400)
-                return
+                self.page.wait_for_timeout(600)
+                return re.sub(r"^\d+\s*", "", texto.split("\n")[0]).strip()
         raise ErroRobo("dado_ausente", f"A opção {numero or ''} \"{busca}\" não apareceu na lista do apLIS.")
 
     def _modelo_laudo(self, laudo_div, modelo: str) -> None:
