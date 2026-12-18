@@ -83,3 +83,19 @@ def test_cors_so_para_origem_configurada(cliente):
     assert ok.headers.get("access-control-allow-credentials") == "true"
     nao = cliente.options(f"{V}/auth/login", headers={"Origin": "http://intruso", "Access-Control-Request-Method": "POST"})
     assert "access-control-allow-origin" not in nao.headers
+
+
+def test_api_serve_o_painel_compilado(tmp_path, monkeypatch):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html>painel</html>", encoding="utf-8")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    monkeypatch.setenv("PAINEL_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    from app.main import criar_app
+    c = TestClient(criar_app())
+    assert "painel" in c.get("/").text
+    assert "painel" in c.get("/execucao/3").text          # rota do React
+    assert c.get("/assets/app.js").text == "console.log(1)"
+    assert c.get("/api/v1/nao-existe").status_code == 404
+    assert c.get("/api/v1/health").json()["ok"] is True
+    assert "painel" in c.get("/../../etc/passwd").text   # nunca sai da pasta

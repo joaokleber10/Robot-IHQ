@@ -20,13 +20,27 @@ de casos de origem em **PDF ou Excel**, com um painel web para conferir, acompan
 - Antes de criar uma IHQ, o robô procura se o caso de origem **já tem uma IHQ (7AA-..., de qualquer ano) aberta**. Se tiver, marca
   *Já existente* e não cria outra.
 - A API do apLIS é usada **só para leitura** (status e laudo). Comandos que gravam são bloqueados no código.
-- Usuário e senha do apLIS ficam só no `.env` do servidor. Nada de credenciais no código, no banco ou nos logs.
+- Cada pessoa entra no painel com o **próprio login do apLIS** (conferido na API do apLIS). A senha fica cifrada na memória
+  da API e, enquanto a lista roda, na execução; é apagada no fim. Nada de senha no código, nos logs ou no painel.
 - Banco, capturas de tela, logs e perfil do navegador ficam no volume `dados` e **nunca** vão para o Git. Capturas e logs
   são apagados depois de `RETENCAO_DIAS` (padrão 90).
 - Os seletores das telas (`backend/config.padrao.json`) **precisam ser calibrados** com uma requisição de teste,
   com o responsável acompanhando, antes do uso em casos reais.
 
-## Subir no servidor do laboratório (Docker)
+## Instalar num computador Windows do laboratório (recomendado)
+
+Precisa de Python 3.12+ e Node.js 20+. Na pasta `windows/`:
+
+1. **`Instalar.bat`**: cria o ambiente, instala o navegador do robô, gera o painel e cria o `.env` (com segredo e senha do admin).
+2. Edite o `.env`: `ROBO_MODO=real` para operar o apLIS (deixe `simulacao` para treinar).
+3. **`Iniciar Robo IHQ.bat`** liga tudo; **`Parar Robo IHQ.bat`** desliga. O painel fica em `http://localhost:8000`.
+4. Ligar sozinho com o Windows: `powershell -ExecutionPolicy Bypass -File windows\iniciar-com-windows.ps1`.
+5. Abrir para a rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `http://NOME-DO-PC:8000`.
+
+Logs em `backend\logs\` (`api.log`, `robo.log`). Atualizar: `git pull`, `Instalar.bat`, `Iniciar Robo IHQ.bat`.
+O computador precisa ficar ligado e com o usuário logado enquanto o robô trabalha. Uma lista roda de cada vez; as outras esperam na fila.
+
+## Subir num servidor com Docker
 
 ```bash
 cp .env.exemplo .env        # preencha SESSION_SECRET, ADMIN_SENHA_INICIAL e PAINEL_PORTA
@@ -53,7 +67,9 @@ receber uma IHQ 727 em 2027.
 
 Etapas de cada caso: validar origem e checar IHQ existente (API) → ler patologista e topografia do laudo (API) →
 criar IHQ (Admissão) → status Imunopatologia → preencher supervisor, procedimento, topografia e parecer →
-incluir uma lâmina por anticorpo → salvar → status Microscopia → conferir status (API).
+incluir uma lâmina por anticorpo → salvar → status Microscopia → Diagnóstico Microscópico "2 - CEC" e Laudo Microscópico
+(linha em branco, modelo @IHQ-Geral terminando em ":", linha em branco e o laudo microscópico do caso de origem) →
+marcar a interpretação dos anticorpos (1º Negativo, demais Positivo) → conferir status (API). O robô **nunca assina nem libera** o laudo.
 
 ## Desenvolvimento
 
