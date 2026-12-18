@@ -200,3 +200,61 @@ def test_sessao_expirada_faz_login_de_novo(tmp_path, monkeypatch):
         assert "/areas/admissao" in exe.page.url
     finally:
         exe.fechar()
+
+
+PAGINA_DIAG = """<html><body>
+<input id="CodBarra" onkeydown="if(event.key==='Enter'){document.getElementById('req').value=this.value}">
+<label>Requisição</label><input id="req">
+<input id="DesDiagnostico" class="ui-autocomplete-input">
+<div id="divLaudoMicro" contenteditable="true" class="hasRichtext ui-autocomplete-input" style="min-height:40px"></div>
+<button id="btnGravar" title="Gravar diagnóstico (alt+G)" onclick="window.gravado = {
+  diag: document.getElementById('DesDiagnostico').value,
+  laudo: document.getElementById('divLaudoMicro').innerText}">ok</button>
+<ul id="sug" style="display:none"></ul>
+<script>
+const DIAGS = ['1 - CBC', '2 - CEC', '3 - Melanoma'];
+const MODELOS = ['@Geral', '@Pele', '@Mama', '@IHQ-Geral'];
+const ul = document.getElementById('sug');
+function lista(itens, escolher) {
+  ul.innerHTML = '';
+  itens.forEach(o => { const li = document.createElement('li'); li.className = 'ui-menu-item'; li.textContent = o;
+    li.onclick = () => { escolher(o); ul.style.display = 'none'; }; ul.appendChild(li); });
+  ul.style.display = itens.length ? 'block' : 'none';
+}
+document.getElementById('DesDiagnostico').addEventListener('input', e => {
+  const t = e.target.value.toLowerCase();
+  lista(DIAGS.filter(d => d.toLowerCase().includes(t)), o => { e.target.value = o; });
+});
+const ed = document.getElementById('divLaudoMicro');
+ed.addEventListener('input', () => {
+  const m = ed.innerText.match(/@([\\w-]*)$/);
+  if (!m) { ul.style.display = 'none'; return; }
+  lista(MODELOS.filter(x => x.toLowerCase().startsWith('@' + m[1].toLowerCase())), o => {
+    ed.innerText = ed.innerText.replace(/@[\\w-]*$/, 'O perfil imuno-histoquímico é compatível com o diagnóstico de:');
+    const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); ed.focus();
+  });
+});
+</script>
+</body></html>"""
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_diagnostico_e_laudo_microscopico(tmp_path):
+    exe = executor(tmp_path, [])
+    exe._ctx.unroute("**/*")
+    exe._ctx.route("**/*", lambda r: r.fulfill(body=PAGINA_DIAG, content_type="text/html; charset=utf-8"))
+    try:
+        laudo = "Carcinoma espinocelular bem diferenciado.\nMargens livres."
+        assert exe.preencher_diagnostico("726-5143", "2 - CEC", "@IHQ-Geral", laudo) is True
+        g = exe.page.evaluate("window.gravado")
+        assert g["diag"] == "2 - CEC"
+        assert "compatível com o diagnóstico de:" in g["laudo"]
+        assert "Carcinoma espinocelular bem diferenciado." in g["laudo"] and "Margens livres." in g["laudo"]
+        assert g["laudo"].index("compatível") < g["laudo"].index("Carcinoma")
+        # refeita: já está tudo lá, não grava de novo
+        exe.page.evaluate("window.gravado = null")
+        assert exe.preencher_diagnostico("726-5143", "2 - CEC", "@IHQ-Geral", laudo) is False
+        assert exe.page.evaluate("window.gravado") is None
+    finally:
+        exe.fechar()

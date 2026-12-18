@@ -28,7 +28,7 @@ from app.credenciais import decifrar
 from app.config import Settings, carregar_config
 from app.db import get_engine
 from app.entrada import prefixo_do_ano
-from app.etapas import (ADMISSAO, CONFERIR, ETAPAS, INTERPRETAR, LAMINAS, LER_LAUDO, PREENCHER, SALVAR, STATUS_IMUNO,
+from app.etapas import (ADMISSAO, CONFERIR, DIAGNOSTICO, ETAPAS, INTERPRETAR, LAMINAS, LER_LAUDO, PREENCHER, SALVAR, STATUS_IMUNO,
                         STATUS_MICRO, VALIDAR, proxima_etapa)
 from app.models import Caso, Comando, Evento, Execucao, StatusCaso, StatusExecucao, TipoComando, agora
 
@@ -321,6 +321,17 @@ class Worker:
             exe.mudar_status(ihq, cfg["status_final"])
             self._conferir_status(exe, ihq, cfg["status_final"])
             return {"mensagem": f"Status: {cfg['status_final']} (conferido na API)."}
+        if etapa == DIAGNOSTICO:
+            # Pedido do João (18/12): Diagnóstico Microscópico "2 - CEC"; no Laudo Microscópico, uma linha em
+            # branco, o modelo @IHQ-Geral e, abaixo, o laudo microscópico do caso de origem (lido na API).
+            laudo = exe.ler_laudo(caso.original).laudo_micro(caso.topografia)
+            if not laudo:
+                raise ErroRobo("dado_ausente", f"O caso {caso.original} não tem laudo microscópico na API do apLIS.")
+            diag = cfg.get("diagnostico_micro", "2 - CEC")
+            gravou = exe.preencher_diagnostico(ihq, diag, cfg.get("modelo_laudo_micro", "@IHQ-Geral"), laudo)
+            if not gravou:
+                return {"mensagem": f"Diagnóstico e laudo microscópico já estavam preenchidos na {ihq}."}
+            return {"mensagem": f"Diagnóstico {diag} e laudo microscópico (modelo + laudo do {caso.original}) gravados."}
         if etapa == INTERPRETAR:
             primeira = cfg.get("interpretacao_primeira", "Negativo")
             demais = cfg.get("interpretacao_demais", "Positivo")

@@ -64,3 +64,14 @@ def test_extrair_laudo():
     assert d.patologista == "[PATOLOGISTA]" and d.topografias == ["Pele", "Mama"]
     assert d.topografia_unica is None and "2 topografias" in d.motivo_pendencia()
     assert extrair({"procedimentos": []}).motivo_pendencia().startswith("O laudo")
+
+
+def test_extrair_laudo_micro_em_html_por_topografia():
+    dat = {"procedimentos": [{"topografias": [
+        {"nome": "Pele", "diagnosticos": [{"titulo": "x", "laudoMicro": "<p>Linha 1</p><p>Linha&nbsp;2<br>fim</p>"}]},
+        {"nome": "Mama", "diagnosticos": [{"laudoMicro": "Texto da mama"}]}]}]}
+    d = extrair(dat)
+    assert d.laudo_micro("Pele") == "Linha 1\nLinha 2\nfim"
+    assert d.laudo_micro("mama") == "Texto da mama"
+    assert d.laudo_micro("Outra") == "Linha 1\nLinha 2\nfim"
+    assert extrair({"procedimentos": []}).laudo_micro(None) == ""

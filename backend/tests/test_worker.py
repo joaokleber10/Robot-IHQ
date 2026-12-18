@@ -212,6 +212,7 @@ def test_pausa_depois_de_erros_seguidos(espiao):
 def test_etapas_que_gravam():
     assert [e.nome for e in ETAPAS if e.grava] == ["Criar requisição de IHQ", "Mudar status para Imunopatologia",
                                                    "Salvar a Técnica", "Mudar status para Microscopia",
+                                                   "Preencher diagnóstico e laudo microscópico",
                                                    "Marcar interpretação dos anticorpos"]
 
 

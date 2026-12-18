@@ -513,6 +513,74 @@ class AplisTelas:
         self.page.wait_for_timeout(1000)
         self._fechar_avisos()
 
+    def preencher_diagnostico(self, ihq: str, diagnostico: str, modelo: str, laudo_origem: str) -> bool:
+        """Microscopia (mapeado em 18/12 na 726-5143, só leitura): Diagnóstico Microscópico = input#DesDiagnostico
+        (autocomplete); Laudo Microscópico = div#divLaudoMicro (editor rico do apLIS, contenteditable, com modelos
+        por "@"). Regra do João: linha em branco, modelo @IHQ-Geral e, abaixo, o laudo micro do caso de origem.
+        Grava no ✓ da esquerda (#btnGravar, "Gravar diagnóstico"). Nunca toca em "Assina e libera" (#a_msal).
+        Devolve False se já estava tudo preenchido (etapa refeita)."""
+        self._abrir("microscopia", ihq)
+        diag = self.page.locator(self.sel.get("diag_micro", "#DesDiagnostico")).first
+        if not diag.is_visible():
+            raise ErroRobo("tela", "O campo \"Diagnóstico Microscópico\" não apareceu (topografia não selecionada?).")
+        laudo_div = self.page.locator(self.sel.get("laudo_micro", "#divLaudoMicro")).first
+        trecho = sem_acento(" ".join(laudo_origem.split())[:40])
+        diag_ok = sem_acento(diagnostico) in sem_acento(self._valor(diag))
+        laudo_ok = bool(trecho) and trecho in sem_acento(" ".join((laudo_div.inner_text() or "").split()))
+        if diag_ok and laudo_ok:
+            return False
+        if not diag_ok:
+            busca = diagnostico.split("-", 1)[-1].strip() or diagnostico  # "2 - CEC" -> digita "CEC"
+            self._auto(diag, busca, escolher=diagnostico)
+            if sem_acento(diagnostico) not in sem_acento(self._valor(diag)):
+                raise ErroRobo("dado_ausente", f"Diagnóstico \"{diagnostico}\" não encontrado na lista do apLIS.")
+        if not laudo_ok:
+            antes = laudo_div.inner_text() or ""
+            if antes.strip():
+                raise ErroRobo("conferir", "O Laudo Microscópico já tem texto diferente do esperado; "
+                                           "confira na tela antes de reprocessar.")
+            laudo_div.click()
+            self.page.keyboard.press("Control+End")
+            self.page.keyboard.press("Enter")  # padrão do laboratório: começa com uma linha em branco
+            self._modelo_laudo(laudo_div, modelo)
+            self.page.keyboard.press("Control+End")
+            self.page.keyboard.press("Enter")
+            linhas = laudo_origem.split("\n")
+            for i, linha in enumerate(linhas):
+                if linha:
+                    self.page.keyboard.insert_text(linha)
+                if i < len(linhas) - 1:
+                    self.page.keyboard.press("Enter")
+            self.page.wait_for_timeout(400)
+            depois = sem_acento(" ".join((laudo_div.inner_text() or "").split()))
+            if trecho not in depois:
+                raise ErroRobo("tela", "O laudo do caso de origem não ficou no Laudo Microscópico.")
+        self._clicar_visivel(self.sel.get("gravar_diagnostico", "#btnGravar"), "Gravar diagnóstico")
+        self.page.wait_for_timeout(800)
+        self._fechar_avisos()
+        return True
+
+    def _modelo_laudo(self, laudo_div, modelo: str) -> None:
+        """Digita "@" no editor e escolhe o modelo (ex.: @IHQ-Geral) na lista que abre."""
+        alvo = sem_acento(modelo.lstrip("@"))
+        antes = len(laudo_div.inner_text() or "")
+        self.page.keyboard.type("@" + modelo.lstrip("@")[:3], delay=80)
+        for _ in range(12):
+            self.page.wait_for_timeout(500)
+            opcoes = self.page.locator(SUGESTOES)
+            for i in range(min(opcoes.count(), 50)):
+                try:
+                    texto = sem_acento(opcoes.nth(i).inner_text())
+                except Exception:  # noqa: BLE001
+                    continue
+                if alvo in texto:
+                    opcoes.nth(i).click()
+                    self.page.wait_for_timeout(600)
+                    if len(laudo_div.inner_text() or "") <= antes + len(modelo):
+                        raise ErroRobo("tela", f"O modelo {modelo} não foi inserido no Laudo Microscópico.")
+                    return
+        raise ErroRobo("dado_ausente", f"O modelo {modelo} não apareceu na lista do \"@\" no Laudo Microscópico.")
+
     def marcar_interpretacao(self, ihq: str, primeira: str, demais: str) -> int:
         """Microscopia > "Diagnóstico de Imunoistoquímica" (#divBtnImuno): na janela "Diagnóstico Anticorpo",
         a 1ª linha recebe `primeira` (ex.: Negativo) e as demais `demais` (ex.: Positivo); grava no ✓ (#ihq_sal).

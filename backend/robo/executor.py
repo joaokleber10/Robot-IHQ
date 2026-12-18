@@ -24,6 +24,7 @@ class Executor(Protocol):
     def preencher_tecnica(self, ihq: str, original: str, supervisor: str, topografia: str) -> None: ...
     def incluir_laminas(self, ihq: str, anticorpos: list[str]) -> None: ...
     def salvar_tecnica(self, ihq: str) -> None: ...
+    def preencher_diagnostico(self, ihq: str, diagnostico: str, modelo: str, laudo_origem: str) -> bool: ...
     def marcar_interpretacao(self, ihq: str, primeira: str, demais: str) -> int: ...
     def status_atual(self, ihq: str) -> str: ...
     def capturar(self, destino: Path) -> bool: ...
@@ -72,8 +73,9 @@ class Simulador:
     def ler_laudo(self, original: str) -> DadosLaudo:
         self._pausa()
         if original.endswith("7"):
-            return DadosLaudo("[PATOLOGISTA RESPONSÁVEL]", ["Pele da região dorsal", "Linfonodo axilar"])
-        return DadosLaudo("[PATOLOGISTA RESPONSÁVEL]", ["Pele"])
+            return DadosLaudo("[PATOLOGISTA RESPONSÁVEL]", ["Pele da região dorsal", "Linfonodo axilar"],
+                              {"Pele da região dorsal": "[LAUDO MICROSCÓPICO DE ORIGEM]"})
+        return DadosLaudo("[PATOLOGISTA RESPONSÁVEL]", ["Pele"], {"Pele": "[LAUDO MICROSCÓPICO DE ORIGEM]"})
 
     def criar_ihq(self, original: str) -> str:
         self._pausa()
@@ -95,6 +97,10 @@ class Simulador:
 
     def salvar_tecnica(self, ihq: str) -> None:
         self._pausa()
+
+    def preencher_diagnostico(self, ihq: str, diagnostico: str, modelo: str, laudo_origem: str) -> bool:
+        self._pausa()
+        return True
 
     def marcar_interpretacao(self, ihq: str, primeira: str, demais: str) -> int:
         self._pausa()
