@@ -548,7 +548,9 @@ class AplisTelas:
             self._modelo_laudo(laudo_div, modelo)
             self.page.keyboard.press("Control+End")
             self._trocar_colchetes(laudo_div, self.cfg.get("fim_modelo_laudo", ":"))
-            self.page.keyboard.press("Enter")
+            # João (18/12): depois dos dois pontos, uma linha em branco antes do laudo de origem
+            for _ in range(int(self.cfg.get("quebras_apos_modelo", 2))):
+                self.page.keyboard.press("Enter")
             linhas = laudo_origem.split("\n")
             for i, linha in enumerate(linhas):
                 if linha:
