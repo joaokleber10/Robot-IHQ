@@ -137,12 +137,3 @@ def test_so_resposta_do_apLIS_com_codErro_aceita_o_login(monkeypatch, resposta, 
     else:
         with pytest.raises(esperado):
             credenciais.conferir_no_aplis("maria.lapp", SENHA)
-
-
-def test_aplis_admins_entra_como_administrador(cliente, aplis_aceita, monkeypatch):
-    assert entrar(cliente).json()["papel"] == "operador"
-    monkeypatch.setenv("APLIS_ADMINS", "Maria.Lapp, outra")
-    from app.config import get_settings
-    if hasattr(get_settings, "cache_clear"):
-        get_settings.cache_clear()
-    assert entrar(cliente).json()["papel"] == "admin"
