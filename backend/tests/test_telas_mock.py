@@ -127,3 +127,23 @@ def test_interpretacao_primeira_negativa_demais_positivas(tmp_path):
         assert exe.page.evaluate("window.salvo") == ["Negativo", "Positivo", "Positivo"]
     finally:
         exe.fechar()
+
+
+PAGINA_UNIDADE = """<html><body>
+<div id="u" class="ui-dialog"><span>Selecione a sua Unidade</span>
+  <select><option selected>LAPP</option></select>
+  <div class="ui-dialog-buttonpane"><button title="OK" onclick="document.getElementById('u').style.display='none'">v</button></div>
+</div>
+<input id="CodBarra"></body></html>"""
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_confirma_unidade_lapp(tmp_path):
+    exe = executor(tmp_path, [])
+    exe._ctx.unroute("**/*")
+    exe._ctx.route("**/*", lambda r: r.fulfill(body=PAGINA_UNIDADE, content_type="text/html; charset=utf-8"))
+    try:
+        exe._area("admissao")
+        assert exe._modal() is None
+    finally:
+        exe.fechar()

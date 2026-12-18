@@ -139,6 +139,7 @@ class AplisTelas:
         url = f"{self.cfg['base_url']}/areas/{area}/inicio.php" + (f"?au={self._au()}" if self._au() else "")
         self.page.goto(url)
         self._esperar()
+        self._fechar_avisos()  # ex.: "Selecione a sua Unidade" ao reabrir o navegador
         self._aberta = None
 
     def _modal(self):
@@ -180,6 +181,18 @@ class AplisTelas:
             if not m:
                 return
             txt = sem_acento(m.inner_text())
+            if "selecione a sua unidade" in txt:
+                # Mapeado em 18/12: ao reabrir o navegador o apLIS pode pedir a unidade. Só confirma se a
+                # unidade configurada (LAPP) já estiver escolhida; senão para e pede ajuda.
+                unidade = sem_acento(self.cfg.get("unidade", "LAPP"))
+                escolhida = m.evaluate("e => [...e.querySelectorAll('select')].map(s => s.options[s.selectedIndex]"
+                                       "?.text || '').join(' ') || e.innerText")
+                if unidade not in sem_acento(escolhida):
+                    raise ErroRobo("login", "O apLIS pediu a unidade e o LAPP não está escolhido. Escolha na janela "
+                                            "do robô e retome.")
+                self._confirmar(m)
+                self.page.wait_for_timeout(500)
+                continue
             if not re.search(r"nao esta em um status|aberta recentemente|atencao|aviso", txt):
                 return
             self._confirmar(m)
