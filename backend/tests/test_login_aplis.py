@@ -23,10 +23,10 @@ def entrar(c, usuario="maria.lapp", senha=SENHA):
     return c.post("/api/v1/auth/login", json={"usuario": usuario, "senha": senha})
 
 
-def test_entra_com_login_do_aplis_e_vira_operador(cliente, aplis_aceita):
+def test_entra_com_login_do_aplis_com_acesso_completo(cliente, aplis_aceita):
     r = entrar(cliente)
     assert r.status_code == 200, r.text
-    assert r.json()["papel"] == "operador" and r.json()["origem"] == "aplis" and r.json()["aplis_conectado"]
+    assert r.json()["papel"] == "admin" and r.json()["origem"] == "aplis" and r.json()["aplis_conectado"]
     assert SENHA not in r.text
 
 
@@ -137,3 +137,10 @@ def test_so_resposta_do_apLIS_com_codErro_aceita_o_login(monkeypatch, resposta, 
     else:
         with pytest.raises(esperado):
             credenciais.conferir_no_aplis("maria.lapp", SENHA)
+
+
+def test_mesmo_usuario_com_maiusculas_nao_duplica(cliente, monkeypatch):
+    monkeypatch.setattr(credenciais, "conferir_no_aplis", lambda u, s: None)
+    a = entrar(cliente, usuario="maria.lapp").json()
+    b = entrar(cliente, usuario="Maria.Lapp ").json()
+    assert a["id"] == b["id"]
