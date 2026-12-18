@@ -147,3 +147,30 @@ def test_confirma_unidade_lapp(tmp_path):
         assert exe._modal() is None
     finally:
         exe.fechar()
+
+
+PAGINA_LOGIN = """<html><body>
+<input id="login"><input id="senha" type="text">
+<button onclick="if(window.real==='s3nh@'){location.href='/areas/admissao/inicio.php'}">Enviar</button>
+<script>
+window.real = '';
+document.getElementById('senha').addEventListener('keydown', e => {
+  if (e.key.length === 1) { window.real += e.key; e.preventDefault(); e.target.value += '•'; }
+});
+</script></body></html>"""
+
+
+@pytest.mark.skipif(not CHROME, reason="sem Chromium")
+def test_login_digita_senha_tecla_por_tecla(tmp_path, monkeypatch):
+    monkeypatch.delenv("APLIS_LOGIN_MANUAL", raising=False)
+    exe = executor(tmp_path, [])
+    exe._senha = "s3nh@"
+    exe._ctx.unroute("**/*")
+    exe._ctx.route("**/*", lambda r: r.fulfill(
+        body=PAGINA_LOGIN if "/areas/" not in r.request.url else "<html><body>ok</body></html>",
+        content_type="text/html; charset=utf-8"))
+    try:
+        exe._login()
+        assert "/areas/" in exe.page.url
+    finally:
+        exe.fechar()

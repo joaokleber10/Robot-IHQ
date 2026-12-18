@@ -48,7 +48,5 @@
     "imuno_interpretacao": "input.int",
     "imuno_salvar": "#ihq_sal"
   },
-  "_calibrar": [
-    "login automático pela tela (hoje: APLIS_LOGIN_MANUAL=1)"
-  ]
+  "_calibrar": []
 }
