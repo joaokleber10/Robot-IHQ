@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, mensagemErro } from '../api'
+import Cabecalho from '../componentes/Cabecalho'
 import { SeloCaso } from '../componentes/Selo'
 import { useSessao } from '../contexto'
 import { dataHora } from '../formato'
@@ -43,31 +44,28 @@ export default function CasoPagina() {
 
   return (
     <>
-      <div className="cabeca">
-        <div>
-          <div className="sobretitulo"><Link to={`/execucoes/${caso.execucao_id}`}>Execução #{caso.execucao_id}</Link></div>
-          <h1 className="mono">{caso.original}{caso.ihq_criada && <> → {caso.ihq_criada}</>}</h1>
-          <p className="sub"><SeloCaso status={caso.status} /> Atualizado {dataHora(caso.atualizado_em)}
-            {caso.tentativas > 0 && <> · {caso.tentativas} tentativa(s)</>}</p>
-        </div>
-      </div>
+      <Cabecalho
+        trilha={<Link to={`/execucoes/${caso.execucao_id}`}>Execução #{caso.execucao_id}</Link>}
+        titulo={<span className="mono">{caso.original}{caso.ihq_criada && <> → {caso.ihq_criada}</>}</span>}
+        descricao={<><SeloCaso status={caso.status} /> Atualizado {dataHora(caso.atualizado_em)}
+          {caso.tentativas > 0 && <> · {caso.tentativas} tentativa(s)</>}</>} />
       {caso.erro_msg && <div className={`aviso ${caso.status === 'pendente' ? 'atencao' : 'erro'}`}>{caso.erro_msg}</div>}
       {erro && <div className="aviso erro">{erro}</div>}
 
       <div className="duas">
         <section className="cartao">
-          <h2>Dados que vão para a IHQ</h2>
-          <dl className="pequeno" style={{ lineHeight: 1.8, margin: '14px 0 0' }}>
+          <div className="cartao-cabeca"><div><h2>Dados que vão para a IHQ</h2><p>Lidos do laudo de origem e da configuração.</p></div></div>
+          <dl className="dados">
             <dt>Patologista supervisor</dt><dd><strong>{caso.patologista_supervisor ?? '—'}</strong></dd>
             <dt>Topografia</dt><dd><strong>{caso.topografia ?? '—'}</strong></dd>
             <dt>Lâminas ({caso.anticorpos.length})</dt>
             <dd><div className="chips">{caso.anticorpos.map((a) => <span className="chip" key={a}>{a}</span>)}</div></dd>
           </dl>
           {podeEscolher && (
-            <form onSubmit={salvarTopografia} style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <form onSubmit={salvarTopografia} className="bloco-form">
               <strong>Escolher topografia e devolver à fila</strong>
               {caso.topografias_encontradas.map((t) => (
-                <label key={t} className="pequeno" style={{ display: 'flex', gap: 8 }}>
+                <label key={t} className="opcao">
                   <input type="radio" name="topo" checked={topo === t} onChange={() => setTopo(t)} />{t}
                 </label>
               ))}
@@ -80,7 +78,7 @@ export default function CasoPagina() {
         </section>
 
         <section className="cartao">
-          <h2>Etapas</h2>
+          <div className="cartao-cabeca"><div><h2>Etapas</h2><p>O que o robô já fez neste caso.</p></div></div>
           <ol className="linha-tempo">
             {etapas.map((et) => {
               const [cls, simbolo] = marca(et.indice, caso, caso.eventos)
