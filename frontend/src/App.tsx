@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { api } from './api'
+import BotaoTema from './componentes/BotaoTema'
 import { SessaoCtx } from './contexto'
 import CasoPagina from './paginas/Caso'
 import Configuracao from './paginas/Configuracao'
@@ -54,6 +55,7 @@ export default function App() {
             Modo <strong>{saude?.modo === 'real' ? 'apLIS real' : 'simulação'}</strong>
             <br />
             {usuario.nome} · <button className="botao pequeno" style={{ marginTop: 8 }} onClick={sair}>Sair</button>
+            <div style={{ marginTop: 10 }}><BotaoTema /></div>
           </div>
         </aside>
         <main>
