@@ -45,12 +45,39 @@ def criar_app() -> FastAPI:
     def docs(_=Depends(exigir_admin)):
         return get_swagger_ui_html(openapi_url="/api/v1/openapi.json", title="Robô IHQ - API")
 
+    _servir_painel(app)
+
     @app.exception_handler(Exception)
     async def erro_geral(_req, exc: Exception):
         log.exception("Erro não tratado")
         return JSONResponse({"detail": "Erro interno. Veja o log do servidor."}, status_code=500)
 
     return app
+
+
+def _servir_painel(app: FastAPI) -> None:
+    """Sem Docker (instalação no Windows), a própria API serve o painel já compilado (frontend/dist),
+    num endereço só. Rotas do React (ex.: /execucao/3) caem no index.html."""
+    import os
+    from pathlib import Path
+
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    pasta = Path(os.environ.get("PAINEL_DIR") or Path(__file__).resolve().parents[2] / "frontend" / "dist")
+    indice = pasta / "index.html"
+    if not indice.is_file():
+        return
+    raiz = pasta.resolve()
+
+    @app.get("/{caminho:path}", include_in_schema=False)
+    def painel(caminho: str):
+        if caminho.startswith("api/"):
+            raise HTTPException(404)
+        arq = (pasta / caminho).resolve()
+        if caminho and arq.is_file() and raiz in arq.parents:
+            return FileResponse(arq)
+        return FileResponse(indice, headers={"Cache-Control": "no-cache"})
 
 
 app = criar_app()
