@@ -21,6 +21,24 @@ CHAVES_EDITAVEIS = {"painel_anticorpos", "modelo_parecer", "tempo_espera_ms", "m
 _lock = threading.Lock()
 
 
+def carregar_dotenv() -> None:
+    """Lê o .env da raiz do projeto (ou de backend/) para quem roda sem Docker.
+
+    Variáveis já definidas no ambiente valem mais que o arquivo (ex.: ROBO_MODO=real na linha de comando).
+    """
+    import sys
+    if "pytest" in sys.modules:
+        return
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    for arq in (RAIZ.parent / ".env", RAIZ / ".env"):
+        if arq.is_file():
+            load_dotenv(arq, override=False)
+            return
+
+
 def _lista(valor: str) -> list[str]:
     return [v.strip() for v in valor.split(",") if v.strip()]
 

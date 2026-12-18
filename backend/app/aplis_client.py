@@ -14,10 +14,11 @@ COMANDOS_PERMITIDOS = frozenset({"requisicaoStatus", "requisicaoResultado", "req
 
 
 class AplisErro(Exception):
-    def __init__(self, mensagem: str, codigo: Any = None, transitorio: bool = False):
+    def __init__(self, mensagem: str, codigo: Any = None, transitorio: bool = False, negocio: bool = False):
         super().__init__(mensagem)
         self.codigo = codigo
         self.transitorio = transitorio
+        self.negocio = negocio  # o apLIS entendeu o pedido e respondeu com codErro (ex.: requisição inexistente)
 
 
 def cod_requisicao(requisicao: str) -> str:
@@ -80,7 +81,8 @@ class AplisClient:
             raise AplisErro(f"Resposta inválida do apLIS (HTTP {r.status_code}).", codigo=r.status_code) from e
         dados = corpo.get("dat") or {}
         if not dados.get("sucesso"):
-            raise AplisErro(dados.get("msgErro") or "Erro desconhecido do apLIS.", codigo=dados.get("codErro"))
+            raise AplisErro(dados.get("msgErro") or "Erro desconhecido do apLIS.", codigo=dados.get("codErro"),
+                           negocio=True)
         return dados
 
     def status(self, requisicao: str) -> dict:
