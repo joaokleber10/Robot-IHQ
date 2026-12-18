@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, mensagemErro } from '../api'
+import BotaoTema from '../componentes/BotaoTema'
 import type { Usuario } from '../tipos'
 
 export default function Login({ aoEntrar }: { aoEntrar: (u: Usuario) => void }) {
@@ -33,6 +34,7 @@ export default function Login({ aoEntrar }: { aoEntrar: (u: Usuario) => void }) 
           <input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
         </label>
         {erro && <div className="aviso erro" role="alert">{erro}</div>}
+        <div style={{ alignSelf: 'center' }}><BotaoTema /></div>
         <button className="botao primario" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
     </div>
