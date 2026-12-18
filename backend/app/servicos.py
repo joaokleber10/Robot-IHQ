@@ -80,7 +80,8 @@ def caso_detalhe(session: Session, c: Caso) -> CasoDetalhe:
 
 def _campos(ex: Execucao) -> dict:
     # getattr recarrega atributos expirados depois de um commit (model_dump não recarrega)
-    return {k: getattr(ex, k) for k in Execucao.model_fields}
+    # a credencial cifrada do apLIS nunca sai do servidor
+    return {k: getattr(ex, k) for k in Execucao.model_fields if k != "aplis_credencial"}
 
 
 def execucao_out(session: Session, ex: Execucao) -> ExecucaoOut:

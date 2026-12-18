@@ -13,7 +13,7 @@ import { useExecucao } from '../useExecucao'
 export default function ExecucaoPagina() {
   const id = Number(useParams().id)
   const avisosEnvio = (useLocation().state as { avisos?: string[] } | null)?.avisos ?? []
-  const { etapas, saude } = useSessao()
+  const { etapas, saude, usuario } = useSessao()
   const { ex, setEx, erro: erroCarga, recarregar } = useExecucao(id)
   const [erro, setErro] = useState('')
   const [novo, setNovo] = useState('')
@@ -46,7 +46,8 @@ export default function ExecucaoPagina() {
         trilha={<>Execução #{ex.id} · {ex.origem_arquivo ?? 'caso avulso'}</>}
         titulo={conferencia ? 'Confira a lista' : ativa ? 'Acompanhando o robô' : 'Resultado da execução'}
         descricao={<><SeloExecucao status={ex.status} /> Criada por {ex.iniciada_por} em {dataHora(ex.criada_em)}
-          {ex.fim && <> · terminou {dataHora(ex.fim)}</>} · modo {real ? 'apLIS real' : 'simulação'}</>}
+          {ex.fim && <> · terminou {dataHora(ex.fim)}</>} · modo {real ? 'apLIS real' : 'simulação'}
+          {ex.aplis_usuario && <> · login do apLIS: <strong>{ex.aplis_usuario}</strong></>}</>}
         acoes={<>
           {ex.status === 'executando' || ex.status === 'na_fila'
             ? <button className="botao" onClick={() => fazer(() => api.acao(id, 'pausar'))}><Icone nome="pausa" tamanho={16} />Pausar</button> : null}
@@ -80,6 +81,11 @@ export default function ExecucaoPagina() {
             </label>
             <button className="botao">Adicionar</button>
           </form>
+          {real && (
+            <p className="pequeno">{usuario.aplis_conectado
+              ? <>O robô vai entrar no apLIS com o seu login, <strong>{usuario.nome}</strong>.</>
+              : <>Você entrou com a senha do painel: o robô usa a conta do apLIS configurada no servidor.</>}</p>
+          )}
           {real && (
             <label className="caixa-ciente">
               <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} />

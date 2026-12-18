@@ -50,6 +50,7 @@ class Usuario(SQLModel, table=True):
     senha_hash: str
     papel: Papel = Papel.operador
     ativo: bool = True
+    origem: str = "local"  # "local" (senha do painel) ou "aplis" (entra com o login do apLIS)
 
 
 class Execucao(SQLModel, table=True):
@@ -61,6 +62,8 @@ class Execucao(SQLModel, table=True):
     origem_arquivo: str | None = None
     status: StatusExecucao = Field(default=StatusExecucao.conferencia, index=True)
     modo: str = "simulacao"
+    aplis_usuario: str | None = None      # login do apLIS que o robô usa nesta lista (sem a senha)
+    aplis_credencial: str | None = None   # usuário e senha CIFRADOS; apagado quando a lista termina
 
 
 class Caso(SQLModel, table=True):

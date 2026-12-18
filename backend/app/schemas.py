@@ -20,6 +20,8 @@ class UsuarioOut(BaseModel):
     nome: str
     papel: Papel
     ativo: bool
+    origem: str = "local"
+    aplis_conectado: bool = False  # a sessão tem o login do apLIS para o robô usar
 
 
 class UsuarioNovo(BaseModel):
@@ -107,6 +109,7 @@ class ExecucaoOut(BaseModel):
     origem_arquivo: str | None
     status: StatusExecucao
     modo: str
+    aplis_usuario: str | None = None
     contadores: Contadores
 
 

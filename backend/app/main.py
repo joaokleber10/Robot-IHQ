@@ -6,11 +6,11 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session
 
 from .auth import exigir_admin, garantir_admin_inicial
 from .config import get_settings
-from .db import get_engine
+from .db import get_engine, preparar_banco
 from .routers import auth, casos, execucoes, sistema
 
 log = logging.getLogger("robo_ihq.api")
@@ -22,7 +22,7 @@ async def ciclo(app: FastAPI):
     s.dados_dir.mkdir(parents=True, exist_ok=True)
     s.capturas_dir.mkdir(parents=True, exist_ok=True)
     engine = get_engine()
-    SQLModel.metadata.create_all(engine)  # no Docker o Alembic roda antes; aqui garante testes e dev
+    preparar_banco(engine)  # no Docker o Alembic roda antes; aqui garante testes, dev e bancos antigos
     with Session(engine) as session:
         garantir_admin_inicial(session)
     if s.robo_modo != "simulacao":

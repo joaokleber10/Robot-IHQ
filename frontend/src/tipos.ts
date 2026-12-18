@@ -3,7 +3,9 @@ export type StatusExecucao = 'conferencia' | 'na_fila' | 'executando' | 'pausada
 export type StatusCaso =
   | 'na_fila' | 'executando' | 'aguardando_confirmacao' | 'ok' | 'erro' | 'pendente' | 'ja_existente' | 'cancelado'
 
-export interface Usuario { id: number; nome: string; papel: Papel; ativo: boolean }
+export interface Usuario {
+  id: number; nome: string; papel: Papel; ativo: boolean; origem?: 'local' | 'aplis'; aplis_conectado?: boolean
+}
 
 export interface Evento {
   id: number; etapa: number; nome_etapa: string; inicio: string; fim: string | null
@@ -27,6 +29,7 @@ export interface Contadores {
 export interface Execucao {
   id: number; iniciada_por: string; criada_em: string; inicio: string | null; fim: string | null
   origem_arquivo: string | null; status: StatusExecucao; modo: string; contadores: Contadores
+  aplis_usuario?: string | null
 }
 
 export interface ExecucaoDetalhe extends Execucao { casos: Caso[]; avisos: string[] }

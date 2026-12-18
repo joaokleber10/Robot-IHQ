@@ -85,7 +85,8 @@ export default function App() {
             <BotaoTema />
             <div className="usuario">
               <span className="avatar" aria-hidden="true">{iniciais}</span>
-              <div><strong>{usuario.nome}</strong><span>{usuario.papel === 'admin' ? 'Administrador' : 'Operador'}</span></div>
+              <div><strong>{usuario.nome}</strong><span>{usuario.papel === 'admin' ? 'Administrador' : 'Operador'}
+                {usuario.aplis_conectado ? ' · apLIS conectado' : ''}</span></div>
               <button className="botao-icone" onClick={sair} aria-label="Sair" title="Sair"><Icone nome="sair" /></button>
             </div>
           </div>

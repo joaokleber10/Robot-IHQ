@@ -339,3 +339,4 @@ h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .tabela td.mono { white-space: nowrap; }
+.nota-login { margin: 0; text-align: center; line-height: 1.5; color: var(--texto-3); }

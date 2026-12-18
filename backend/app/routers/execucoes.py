@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import StreamingResponse
 from sqlmodel import Session, select
 
+from .. import credenciais
 from ..auth import usuario_atual
 from ..config import carregar_config, get_settings
 from ..db import get_session
@@ -22,6 +23,25 @@ def _execucao(session: Session, execucao_id: int) -> Execucao:
     if not ex:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execução não encontrada.")
     return ex
+
+
+def _anexar_login_aplis(ex: Execucao, u: Usuario) -> None:
+    """No modo real a lista roda com o login do apLIS de quem a inicia (cifrado; apagado quando a lista termina).
+
+    Quem entrou com a senha do painel (ex.: admin) usa a conta do .env do servidor, se houver.
+    """
+    if ex.modo != "real":
+        return
+    cifrada = credenciais.da_sessao(u.id)
+    if cifrada:
+        ex.aplis_usuario, ex.aplis_credencial = (credenciais.decifrar(cifrada) or ("", ""))[0], cifrada
+        return
+    s = get_settings()
+    if s.aplis_usuario and s.aplis_senha:
+        ex.aplis_usuario, ex.aplis_credencial = s.aplis_usuario, None
+        return
+    raise HTTPException(status.HTTP_409_CONFLICT,
+                        "Para rodar no apLIS real, saia e entre no painel com o seu usuário e senha do apLIS.")
 
 
 def _em_conferencia(ex: Execucao) -> None:
@@ -89,6 +109,7 @@ def iniciar(execucao_id: int, u: Usuario = Depends(usuario_atual), session: Sess
     outra = sv.execucao_ativa(session, exceto=ex.id)
     if outra:  # RNF-04
         raise HTTPException(status.HTTP_409_CONFLICT, f"A execução #{outra.id} ainda está ativa. Aguarde ou cancele.")
+    _anexar_login_aplis(ex, u)
     ex.status, ex.inicio, ex.iniciada_por = StatusExecucao.na_fila, agora(), u.nome
     session.add(ex)
     session.commit()
@@ -102,6 +123,7 @@ def comando(execucao_id: int, acao: str, u: Usuario = Depends(usuario_atual), se
     if acao == "reprocessar-erros":
         if sv.execucao_ativa(session, exceto=ex.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "Há outra execução ativa.")
+        _anexar_login_aplis(ex, u)
         if sv.reprocessar_erros(session, ex) == 0:
             raise HTTPException(status.HTTP_409_CONFLICT, "Esta execução não tem casos com erro.")
         return sv.execucao_out(session, ex)
@@ -109,7 +131,7 @@ def comando(execucao_id: int, acao: str, u: Usuario = Depends(usuario_atual), se
     if acao not in tipos:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ação desconhecida.")
     if ex.status == StatusExecucao.conferencia and acao == "cancelar":
-        ex.status, ex.fim = StatusExecucao.cancelada, agora()
+        ex.status, ex.fim, ex.aplis_credencial = StatusExecucao.cancelada, agora(), None
         session.add(ex)
         session.commit()
         return sv.execucao_out(session, ex)
