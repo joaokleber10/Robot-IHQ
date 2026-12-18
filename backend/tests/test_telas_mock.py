@@ -231,7 +231,7 @@ ed.addEventListener('input', () => {
   const m = ed.innerText.match(/@([\\w-]*)$/);
   if (!m) { ul.style.display = 'none'; return; }
   lista(MODELOS.filter(x => x.toLowerCase().startsWith('@' + m[1].toLowerCase())), o => {
-    ed.innerText = ed.innerText.replace(/@[\\w-]*$/, 'O perfil imuno-histoquímico é compatível com o diagnóstico de:');
+    ed.innerText = ed.innerText.replace(/@[\\w-]*$/, 'O perfil imuno-histoquímico é compatível com o diagnóstico de []');
     const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false);
     const s = getSelection(); s.removeAllRanges(); s.addRange(r); ed.focus();
   });
@@ -251,7 +251,7 @@ def test_diagnostico_e_laudo_microscopico(tmp_path):
         g = exe.page.evaluate("window.gravado")
         assert g["diag"] == "Carcinoma de Células Escamosas"
         assert exe.page.evaluate("window.diagEscolhido") == "2CEC - Carcinoma de Células Escamosas"
-        assert "compatível com o diagnóstico de:" in g["laudo"]
+        assert "compatível com o diagnóstico de:" in g["laudo"] and "[]" not in g["laudo"]
         assert "Carcinoma espinocelular bem diferenciado." in g["laudo"] and "Margens livres." in g["laudo"]
         assert g["laudo"].index("compatível") < g["laudo"].index("Carcinoma")
         # refeita: já está tudo lá, não grava de novo

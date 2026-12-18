@@ -547,6 +547,7 @@ class AplisTelas:
             self.page.keyboard.press("Enter")  # padrão do laboratório: começa com uma linha em branco
             self._modelo_laudo(laudo_div, modelo)
             self.page.keyboard.press("Control+End")
+            self._trocar_colchetes(laudo_div, self.cfg.get("fim_modelo_laudo", ":"))
             self.page.keyboard.press("Enter")
             linhas = laudo_origem.split("\n")
             for i, linha in enumerate(linhas):
@@ -608,6 +609,22 @@ class AplisTelas:
                 self.page.wait_for_timeout(600)
                 return re.sub(r"^\d+\s*", "", texto.split("\n")[0]).strip()
         raise ErroRobo("dado_ausente", f"A opção {numero or ''} \"{busca}\" não apareceu na lista do apLIS.")
+
+    def _trocar_colchetes(self, laudo_div, fim: str) -> None:
+        """O @IHQ-Geral termina em "diagnóstico de []"; o João quer "diagnóstico de:" (o laudo vem abaixo)."""
+        texto = laudo_div.inner_text() or ""
+        limpo = texto.rstrip()
+        if not limpo.endswith("[]"):
+            return
+        apagar = len(texto) - len(limpo) + 2
+        if limpo[:-2].endswith(" "):
+            apagar += 1
+        for _ in range(apagar):
+            self.page.keyboard.press("Backspace")
+        self.page.keyboard.insert_text(fim)
+        self.page.wait_for_timeout(200)
+        if not (laudo_div.inner_text() or "").rstrip().endswith(fim) or "[]" in (laudo_div.inner_text() or ""):
+            raise ErroRobo("tela", "Não consegui trocar o \"[]\" do modelo no Laudo Microscópico.")
 
     def _modelo_laudo(self, laudo_div, modelo: str) -> None:
         """Digita "@" no editor e escolhe o modelo (ex.: @IHQ-Geral) na lista que abre."""
