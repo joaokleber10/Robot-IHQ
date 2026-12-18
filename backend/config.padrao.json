@@ -1,5 +1,6 @@
 {
   "base_url": "https://lapp.aplis.inf.br",
+  "unidade": "LAPP",
   "codigo_exame_ihq": "6",
   "nome_exame_ihq": "IMUNOISTOQUÍMICA INTERNA",
   "digito_ihq": "7",
