@@ -27,7 +27,7 @@ async def ciclo(app: FastAPI):
     with Session(engine) as session:
         garantir_admin_inicial(session)
     if s.robo_modo != "simulacao":
-        log.warning("ROBO_MODO=%s: o worker vai operar o apLIS, sempre pedindo confirmação antes de gravar.", s.robo_modo)
+        log.warning("ROBO_MODO=%s: o worker vai gravar no apLIS do laboratório.", s.robo_modo)
     yield
 
 

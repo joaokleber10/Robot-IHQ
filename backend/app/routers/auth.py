@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from ..auth import COOKIE, DURACAO_S, conferir_senha, criar_token, exigir_admin, hash_senha, ler_token, usuario_atual
 from .. import credenciais
@@ -22,7 +22,11 @@ def _out(u: Usuario) -> UsuarioOut:
 @router.post("/auth/login", response_model=UsuarioOut)
 def login(dados: Login, response: Response, session: Session = Depends(get_session)):
     """Entra com a senha do painel (usuários locais, ex.: admin) ou com o login do apLIS (decisão do João, 18/12)."""
-    u = session.exec(select(Usuario).where(Usuario.nome == dados.usuario)).first()
+    dados.usuario = dados.usuario.strip()
+    # o apLIS não diferencia maiúsculas no usuário: "Rebert" e "rebert" são a mesma pessoa
+    u = session.exec(select(Usuario).where(Usuario.nome == dados.usuario)).first() or \
+        session.exec(select(Usuario).where(func.lower(Usuario.nome) == dados.usuario.lower())
+                     .order_by(Usuario.id)).first()
     if u and u.origem == "local":
         if not u.ativo or not conferir_senha(dados.senha, u.senha_hash):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha incorretos.")
@@ -36,12 +40,18 @@ def login(dados: Login, response: Response, session: Session = Depends(get_sessi
         except credenciais.AplisIndisponivel:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                                 "O apLIS não respondeu para conferir o login. Tente de novo em instantes.") from None
-        if not u:  # primeiro acesso de quem usa o apLIS: vira operador do painel
-            u = Usuario(nome=dados.usuario, senha_hash="!", papel=Papel.operador, origem="aplis")
+        # Decisão do João (18/12): todo mundo que entra com o login do apLIS tem acesso completo ao painel.
+        if not u:
+            u = Usuario(nome=dados.usuario, senha_hash="!", papel=Papel.admin, origem="aplis")
             session.add(u)
             session.commit()
             session.refresh(u)
             log.info("Novo usuário do painel pelo login do apLIS: %s", u.nome)
+        elif u.papel != Papel.admin:
+            u.papel = Papel.admin
+            session.add(u)
+            session.commit()
+            session.refresh(u)
         credenciais.guardar_na_sessao(u.id, dados.usuario, dados.senha, DURACAO_S)
     response.set_cookie(COOKIE, criar_token(u.id), max_age=DURACAO_S, httponly=True, samesite="lax",
                         secure=get_settings().cookie_seguro, path="/")
