@@ -9,6 +9,7 @@ SEGURANÇA
 from __future__ import annotations
 
 import json
+import os
 import logging
 import re
 import unicodedata
@@ -153,6 +154,11 @@ class AplisTelas:
     def _clicar_visivel(self, seletor: str, nome: str) -> None:
         loc = self.page.locator(seletor)
         for i in range(loc.count()):
+            try:  # o menu lateral corta os últimos itens: rola até o item antes de clicar
+                loc.nth(i).evaluate("e => e.scrollIntoView({block: 'center'})")
+                self.page.wait_for_timeout(200)
+            except Exception:  # noqa: BLE001
+                pass
             if loc.nth(i).is_visible():
                 loc.nth(i).click()
                 self._esperar()
@@ -268,25 +274,43 @@ class AplisTelas:
         self._esperar()
         self.page.wait_for_timeout(800)
         self._fechar_avisos()
-        if sem_acento(self._valor(self._campo("Requisição"))) != sem_acento(codigo):
+        campo = self.page.locator(self.sel.get("campo_requisicao", "#CodRequisicao")).first
+        aberto = self._valor(campo) if campo.count() else self._valor(self._campo("Requisição"))
+        if sem_acento(aberto) != sem_acento(codigo):
             raise ErroRobo("nao_encontrado", f"A requisição {codigo} não abriu na tela de {area}.")
         self._aberta = (area, codigo)
 
     def _login(self) -> None:
+        """Login pela tela. Mapeado em 18/12: aviso de LGPD em modal (Prosseguir), campos #login e #senha
+        (a senha é um input de texto mascarado). Com APLIS_LOGIN_MANUAL=1 e navegador visível, espera a
+        pessoa entrar; a sessão fica guardada no perfil do navegador."""
         self.page.goto(self.cfg["base_url"])
         self._esperar()
         if "/areas/" in self.page.url:
             return
-        senha = self.page.locator("input[type='password']:visible").first
-        if not senha.count():
+        if os.environ.get("APLIS_LOGIN_MANUAL") == "1" and not self._headless:
+            try:
+                self.page.wait_for_url(re.compile(r".*/areas/.*"), timeout=300000)
+            except Exception as e:  # noqa: BLE001
+                raise ErroRobo("login", "Ninguém fez o login na janela do robô em 5 minutos.") from e
+            self._esperar()
+            return
+        prosseguir = self.page.locator(self.sel.get("login_prosseguir", ".ui-dialog:visible input[value='Prosseguir']"))
+        if prosseguir.count():
+            prosseguir.first.click()
+            self.page.wait_for_timeout(500)
+        usuario = self.page.locator(self.sel.get("login_usuario", "input#login")).first
+        senha = self.page.locator(self.sel.get("login_senha", "input#senha")).first
+        if not usuario.count() or not senha.count():
             raise ErroRobo("login", "Tela de login do apLIS não reconhecida.")
-        self.page.locator("xpath=(//input[(@type='text' or @type='email' or not(@type)) and not(@type='hidden')])[1]").first.fill(self._usuario)
+        usuario.fill(self._usuario)
         senha.fill(self._senha)
         senha.press("Enter")
         try:
             self.page.wait_for_url(re.compile(r".*/areas/.*"), timeout=60000)
         except Exception as e:  # noqa: BLE001
-            raise ErroRobo("login", "Login no apLIS não concluiu (usuário, senha ou bloqueio).") from e
+            raise ErroRobo("login", "Login automático no apLIS não concluiu (ainda em calibração; use "
+                                    "APLIS_LOGIN_MANUAL=1 com o navegador visível).") from e
         self._esperar()
 
     # ------------------------------------------------------------------ etapas
@@ -369,7 +393,9 @@ class AplisTelas:
             self._auto(proc, self.cfg["procedimento"])
             self.page.wait_for_timeout(1200)
         self._auto(self._campo("1ª Topografia"), topografia.capitalize(), escolher=topografia)
-        parecer = self._campo("Parecer Macroscópico")
+        # o 1º campo depois do rótulo é o seletor de fonte do editor; o texto fica no div do editor
+        editor = self.page.locator(self.sel.get("campo_parecer", "[id^='divLaudo'].hasRichtext")).first
+        parecer = editor if editor.count() else self._campo("Parecer Macroscópico")
         atual = self._valor(parecer)
         texto = atual.replace("[x]", original) if "[x]" in atual else self.cfg["modelo_parecer"].format(original=original)
         parecer.click()
