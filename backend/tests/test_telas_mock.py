@@ -2,6 +2,7 @@
 
 Roda só onde houver Chromium (CHROMIUM_PATH ou o do Playwright)."""
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -254,6 +255,7 @@ def test_diagnostico_e_laudo_microscopico(tmp_path):
         assert "compatível com o diagnóstico de:" in g["laudo"] and "[]" not in g["laudo"]
         assert "Carcinoma espinocelular bem diferenciado." in g["laudo"] and "Margens livres." in g["laudo"]
         assert g["laudo"].index("compatível") < g["laudo"].index("Carcinoma")
+        assert re.search(r"diagnóstico de:\n\s*\n\s*Carcinoma", g["laudo"]), repr(g["laudo"])
         # refeita: já está tudo lá, não grava de novo
         exe.page.evaluate("window.gravado = null")
         assert exe.preencher_diagnostico("726-5143", "2 - CEC", "@IHQ-Geral", laudo) is False
