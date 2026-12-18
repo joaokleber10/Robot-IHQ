@@ -251,3 +251,21 @@ def test_supervisor_vazio_usa_o_do_laudo(espiao):
     ex_id = nova_execucao("126-10001")
     confirmar_tudo(worker(espiao), ex_id)
     assert casos(ex_id)["126-10001"].patologista_supervisor == "[PATOLOGISTA RESPONSÁVEL]"
+
+
+def test_status_micro_ja_aplicado_nao_muda_de_novo(espiao):
+    """Depois do Salvar o apLIS pode já ter levado a IHQ para Microscopia: o robô só confere."""
+    from app.etapas import STATUS_MICRO
+    ex_id = nova_execucao("126-10001")
+    w = worker(espiao, confirmar=False)
+    for _ in range(60):
+        w.ciclo()
+        c = casos(ex_id)["126-10001"]
+        if c.etapa_atual >= STATUS_MICRO - 1:
+            break
+    espiao.status_atual = lambda ihq: "Microscopia"  # type: ignore[method-assign]
+    espiao.chamadas.clear()
+    for _ in range(5):
+        w.ciclo()
+    assert "mudar_status" not in espiao.chamadas
+    assert casos(ex_id)["126-10001"].status == StatusCaso.ok

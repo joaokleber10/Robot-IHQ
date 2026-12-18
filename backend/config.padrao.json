@@ -13,7 +13,7 @@
     "CK7",
     "CK20",
     "MART-1 (Melan A)",
-    "Cromogranina A"
+    "Cromogranin A"
   ],
   "macroscopista": "",
   "modelo_parecer": "Exame realizado no material {original} do LAPP - Laboratório de Anatomia Patológica de Patos, no bloco {original}.",
@@ -39,10 +39,7 @@
     "fechar_modal": ".ui-dialog-titlebar-close",
     "secao_laminas_mais": "img.ins[title='Inserir lâmina']",
     "campo_parecer": "[id^='divLaudo'].hasRichtext",
-    "campo_requisicao": "#CodRequisicao",
-    "login_prosseguir": ".ui-dialog:visible input[value='Prosseguir']",
-    "login_usuario": "input#login",
-    "login_senha": "input#senha"
+    "campo_requisicao": "#CodRequisicao"
   },
   "_calibrar": [
     "login automático pela tela (hoje: APLIS_LOGIN_MANUAL=1)"

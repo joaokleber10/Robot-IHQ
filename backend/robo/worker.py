@@ -300,6 +300,8 @@ class Worker:
             exe.salvar_tecnica(ihq)
             return {"mensagem": "Técnica salva."}
         if etapa == STATUS_MICRO:
+            if exe.status_atual(ihq).strip().casefold() == cfg["status_final"].strip().casefold():
+                return {"mensagem": f"A {ihq} já estava em {cfg['status_final']} (conferido na API)."}
             exe.mudar_status(ihq, cfg["status_final"])
             self._conferir_status(exe, ihq, cfg["status_final"])
             return {"mensagem": f"Status: {cfg['status_final']} (conferido na API)."}
