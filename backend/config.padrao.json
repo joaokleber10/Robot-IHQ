@@ -22,7 +22,7 @@
   "confirmar_gravacoes": false,
   "pausar_apos_erros_seguidos": 3,
   "seletores": {
-    "_nota": "Mapeados em 17/12/2026 (só leitura). Os marcados com 'calibrar' precisam ser conferidos na fase 3.",
+    "_nota": "Mapeados em 17-18/12/2026 no apLIS do Lapp, com o João acompanhando.",
     "busca_codigo": "input#CodBarra",
     "menu_revisao_interna": "ul.menuLeft li.rev a",
     "revisao_campo_exame": "#_rv5",
@@ -33,14 +33,18 @@
     "exames_anteriores_linha": "li.req",
     "botao_exames_anteriores": "div.exa",
     "botao_mudar_status": "div.sta",
-    "botao_salvar": "div.a_sal",
-    "botao_confirmar_modal": ".ui-dialog:visible .ui-dialog-buttonpane button.ui-button",
+    "botao_salvar": "#a_sal",
+    "botao_confirmar_modal": ".ui-dialog-buttonpane button[title='OK'], .ui-dialog-buttonpane button[title='Salvar']",
     "modal_visivel": ".ui-dialog:visible",
     "fechar_modal": ".ui-dialog-titlebar-close",
-    "secao_laminas_mais": "img.ins[title='Inserir lâmina']"
+    "secao_laminas_mais": "img.ins[title='Inserir lâmina']",
+    "campo_parecer": "[id^='divLaudo'].hasRichtext",
+    "campo_requisicao": "#CodRequisicao",
+    "login_prosseguir": ".ui-dialog:visible input[value='Prosseguir']",
+    "login_usuario": "input#login",
+    "login_senha": "input#senha"
   },
   "_calibrar": [
-    "botao_salvar (Técnica)",
-    "botao_confirmar_modal (Mudança de Status e Detalhes da Lâmina)"
+    "login automático pela tela (hoje: APLIS_LOGIN_MANUAL=1)"
   ]
 }
