@@ -26,7 +26,7 @@ from app import servicos as sv
 from app.config import Settings, carregar_config
 from app.db import get_engine
 from app.entrada import prefixo_do_ano
-from app.etapas import (ADMISSAO, CONFERIR, ETAPAS, LAMINAS, LER_LAUDO, PREENCHER, SALVAR, STATUS_IMUNO,
+from app.etapas import (ADMISSAO, CONFERIR, ETAPAS, INTERPRETAR, LAMINAS, LER_LAUDO, PREENCHER, SALVAR, STATUS_IMUNO,
                         STATUS_MICRO, VALIDAR, proxima_etapa)
 from app.models import Caso, Comando, Evento, Execucao, StatusCaso, StatusExecucao, TipoComando, agora
 
@@ -312,6 +312,11 @@ class Worker:
             exe.mudar_status(ihq, cfg["status_final"])
             self._conferir_status(exe, ihq, cfg["status_final"])
             return {"mensagem": f"Status: {cfg['status_final']} (conferido na API)."}
+        if etapa == INTERPRETAR:
+            primeira = cfg.get("interpretacao_primeira", "Negativo")
+            demais = cfg.get("interpretacao_demais", "Positivo")
+            n = exe.marcar_interpretacao(ihq, primeira, demais)
+            return {"mensagem": f"Interpretação na Microscopia: 1º anticorpo {primeira}, demais {demais} ({n} linhas)."}
         if etapa == CONFERIR:
             self._conferir_status(exe, ihq, cfg["status_final"])
             return {"final": StatusCaso.ok, "mensagem": f"{ihq} na {cfg['status_final']}."}
