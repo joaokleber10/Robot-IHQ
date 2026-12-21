@@ -9,6 +9,7 @@ param(
 . "$PSScriptRoot\comum.ps1"
 if (-not $Instalado) { throw "configurar.ps1 é só para a instalação pelo .exe." }
 New-Item -ItemType Directory -Force $PastaDados, $Dados, $Logs | Out-Null
+Start-Transcript -Path (Join-Path $Logs "configurar.log") -Force | Out-Null
 
 if (-not (Test-Path $EnvArquivo)) {
     $segredo = & $Python -c "import secrets;print(secrets.token_urlsafe(48))"
@@ -46,3 +47,4 @@ if ($Rede) {
         -Action Allow -Profile Private | Out-Null
 }
 Write-Host "Robô IHQ configurado. Dados em $PastaDados"
+Stop-Transcript | Out-Null

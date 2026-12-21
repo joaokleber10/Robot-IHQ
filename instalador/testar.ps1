@@ -2,9 +2,14 @@
 # Instala em silêncio, liga o robô, confere o painel em HTTPS e o navegador do robô, depois desinstala.
 param([Parameter(Mandatory)][string]$Instalador)
 $ErrorActionPreference = "Stop"
-function Falha($m) { throw "TESTE FALHOU: $m" }
 $App   = Join-Path $env:ProgramFiles "Robo IHQ"
 $Dados = Join-Path $env:ProgramData "Robo IHQ"
+function Falha($m) {
+    foreach ($log in "$Dados\logs\configurar.log", "$env:TEMP\robo-ihq-setup.log") {
+        if (Test-Path $log) { Write-Host "---- $log"; Get-Content $log -Tail 80 }
+    }
+    throw "TESTE FALHOU: $m"
+}
 
 Write-Host "== Instalando =="
 $p = Start-Process $Instalador -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=rede",
