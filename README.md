@@ -108,6 +108,12 @@ O prefixo muda a cada ano: `1AA-` identifica caso de origem (126 em 2026, 127 em
 - A API de integração do apLIS é usada **apenas para leitura** (status e laudo); comandos que gravam são bloqueados no código.
 - A senha do apLIS fica cifrada na memória da API e, enquanto a lista roda, na execução; é apagada ao final.
   Nenhuma senha aparece no código, nos logs ou no painel.
+- No Windows o painel roda em **HTTPS** com um certificado próprio do PC do robô (criado na instalação, em
+  `backend\dados\tls\`), e o cookie de sessão só trafega por HTTPS. Assim a senha do apLIS não passa aberta pela rede.
+- Quem entra com o login do apLIS é **operador**; só os usuários listados em `ADMINS_APLIS` são administradores.
+- Depois de **5 senhas erradas** para o mesmo usuário (ou 20 do mesmo computador) em 15 minutos, o login fica
+  bloqueado por até 15 minutos, sem consultar o apLIS.
+- **Sair** encerra a sessão de verdade: o cookie daquele usuário deixa de valer em todos os navegadores.
 - Banco de dados, capturas de tela, logs e perfil do navegador **nunca** vão para o Git. Capturas e logs são apagados
   após `RETENCAO_DIAS` (padrão: 90).
 - Os seletores das telas (`backend/config.padrao.json`) devem ser **calibrados** com uma requisição de teste, com o
@@ -123,10 +129,15 @@ Na pasta `windows/`:
 |---|---|
 | 1 | Execute **`Instalar.bat`**: cria o ambiente, instala o navegador do robô, gera o painel e cria o `.env` com segredo e senha do admin. |
 | 2 | Edite o `.env` e defina `ROBO_MODO=real` para operar o apLIS (mantenha `simulacao` para treinar). |
-| 3 | **`Iniciar Robo IHQ.bat`** liga tudo e **`Parar Robo IHQ.bat`** desliga. O painel fica em `http://localhost:8000`. |
+| 3 | **`Iniciar Robo IHQ.bat`** liga tudo e **`Parar Robo IHQ.bat`** desliga. O painel fica em `https://localhost:8000`. |
 | 4 | Para iniciar junto com o Windows: `powershell -ExecutionPolicy Bypass -File windows\iniciar-com-windows.ps1` |
-| 5 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `http://NOME-DO-PC:8000` |
+| 5 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `https://NOME-DO-PC:8000` |
 
+- **Aviso de certificado:** na primeira vez, o navegador avisa que a conexão "não é particular", porque o certificado
+  é do próprio PC do robô. Para tirar o aviso de vez, copie `backend\dados\tls\painel.crt` para cada PC, abra o arquivo,
+  clique em *Instalar certificado* > *Máquina local* > *Autoridades de Certificação Raiz Confiáveis*. Nunca copie o
+  `painel.key`. Se o nome ou o IP do PC do robô mudar, apague os dois arquivos da pasta `tls` e inicie de novo.
+- Endereços antigos com `http://` param de abrir: use `https://`.
 - Logs em `backend\logs\` (`api.log` e `robo.log`).
 - Para atualizar: `git pull`, depois `Instalar.bat` e `Iniciar Robo IHQ.bat`.
 - O computador precisa ficar ligado e com o usuário logado enquanto o robô trabalha. Uma lista roda por vez; as demais aguardam na fila.
@@ -142,6 +153,8 @@ Acesse `http://IP_DO_SERVIDOR:8080` e entre com `ADMIN_USUARIO` / `ADMIN_SENHA_I
 defina `ROBO_MODO=real` e rode `docker compose up -d` novamente.
 
 O `docker-compose.yml` sobe três serviços (`web`, `api` e `robo`) que compartilham o volume `dados`.
+No Docker o painel sai em HTTP: para usar na rede, coloque HTTPS na frente (no nginx do serviço `web` ou num proxy)
+e defina `COOKIE_SEGURO=1`.
 
 ## Configuração
 
@@ -153,10 +166,11 @@ Variáveis do `.env` (modelo completo em [`.env.exemplo`](.env.exemplo)):
 | `ROBO_CONFIRMAR` | `0` | `1` força confirmação no painel antes de cada gravação |
 | `APLIS_URL` | `https://lapp.aplis.inf.br` | Endereço do apLIS |
 | `APLIS_USUARIO` / `APLIS_SENHA` | vazio | Conta opcional, usada só por quem entra com a senha do painel (ex.: admin) |
+| `ADMINS_APLIS` | vazio | Usuários do apLIS que entram como administradores, separados por vírgula; os demais são operadores |
 | `SESSION_SECRET` | **obrigatório** | Segredo da sessão, com no mínimo 32 caracteres aleatórios |
 | `ADMIN_USUARIO` / `ADMIN_SENHA_INICIAL` | `admin` / vazio | Primeiro administrador, criado se não houver usuários |
 | `CORS_ORIGINS` | `http://localhost:8080` | Origens permitidas para o painel, separadas por vírgula |
-| `COOKIE_SEGURO` | `0` | `1` quando o painel estiver atrás de HTTPS |
+| `COOKIE_SEGURO` | `0` | `1` quando o painel estiver atrás de HTTPS (o `Iniciar Robo IHQ.bat` já define `1`) |
 | `RETENCAO_DIAS` | `90` | Dias de retenção de capturas de tela e logs |
 | `PAINEL_PORTA` | `127.0.0.1:8080` | Endereço do painel no Docker (`IP_DO_SERVIDOR:8080` na rede interna) |
 

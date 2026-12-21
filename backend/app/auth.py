@@ -42,13 +42,16 @@ def _segredo() -> bytes:
     return s.encode()
 
 
-def criar_token(usuario_id: int) -> str:
-    corpo = base64.urlsafe_b64encode(json.dumps({"u": usuario_id, "exp": int(time.time()) + DURACAO_S}).encode()).decode()
+def criar_token(usuario: Usuario) -> str:
+    """Cookie assinado com o id do usuário, a versão da sessão dele e a validade."""
+    dados = {"u": usuario.id, "v": usuario.sessao_versao, "exp": int(time.time()) + DURACAO_S}
+    corpo = base64.urlsafe_b64encode(json.dumps(dados).encode()).decode()
     assinatura = hmac.new(_segredo(), corpo.encode(), hashlib.sha256).hexdigest()
     return f"{corpo}.{assinatura}"
 
 
-def ler_token(token: str) -> int | None:
+def ler_token(token: str) -> tuple[int, int] | None:
+    """(id do usuário, versão da sessão) de um cookie válido e no prazo; None se não for."""
     try:
         corpo, assinatura = token.rsplit(".", 1)
     except ValueError:
@@ -56,17 +59,21 @@ def ler_token(token: str) -> int | None:
     esperado = hmac.new(_segredo(), corpo.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(esperado, assinatura):
         return None
-    dados = json.loads(base64.urlsafe_b64decode(corpo.encode()))
-    if dados.get("exp", 0) < time.time():
+    try:
+        dados = json.loads(base64.urlsafe_b64decode(corpo.encode()))
+        if dados.get("exp", 0) < time.time():
+            return None
+        return int(dados["u"]), int(dados.get("v", 0))
+    except (ValueError, TypeError, KeyError, AttributeError):
         return None
-    return int(dados["u"])
 
 
 def usuario_atual(request: Request, session: Session = Depends(get_session)) -> Usuario:
     token = request.cookies.get(COOKIE)
-    uid = ler_token(token) if token else None
-    usuario = session.get(Usuario, uid) if uid else None
-    if not usuario or not usuario.ativo:
+    lido = ler_token(token) if token else None
+    usuario = session.get(Usuario, lido[0]) if lido else None
+    # Depois de "Sair", a versão da sessão muda e os cookies antigos (mesmo copiados) deixam de valer.
+    if not usuario or not usuario.ativo or usuario.sessao_versao != lido[1]:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
     return usuario
 

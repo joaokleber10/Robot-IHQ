@@ -23,11 +23,21 @@ def entrar(c, usuario="maria.lapp", senha=SENHA):
     return c.post("/api/v1/auth/login", json={"usuario": usuario, "senha": senha})
 
 
-def test_entra_com_login_do_aplis_com_acesso_completo(cliente, aplis_aceita):
+def test_entra_com_login_do_aplis_como_operador(cliente, aplis_aceita):
     r = entrar(cliente)
     assert r.status_code == 200, r.text
-    assert r.json()["papel"] == "admin" and r.json()["origem"] == "aplis" and r.json()["aplis_conectado"]
+    assert r.json()["papel"] == "operador" and r.json()["origem"] == "aplis" and r.json()["aplis_conectado"]
     assert SENHA not in r.text
+    assert cliente.put("/api/v1/config", json={}).status_code in (403, 422)
+    assert cliente.get("/api/v1/usuarios").status_code == 403
+
+
+def test_admins_aplis_do_env_entram_como_admin(cliente, aplis_aceita, monkeypatch):
+    monkeypatch.setenv("ADMINS_APLIS", "joao.x, Maria.Lapp")
+    assert entrar(cliente).json()["papel"] == "admin"
+    cliente.post("/api/v1/auth/logout")
+    monkeypatch.setenv("ADMINS_APLIS", "joao.x")  # tirado da lista: volta a operador no próximo login
+    assert entrar(cliente).json()["papel"] == "operador"
 
 
 def test_senha_errada_do_aplis(cliente, aplis_aceita):
@@ -144,3 +154,67 @@ def test_mesmo_usuario_com_maiusculas_nao_duplica(cliente, monkeypatch):
     a = entrar(cliente, usuario="maria.lapp").json()
     b = entrar(cliente, usuario="Maria.Lapp ").json()
     assert a["id"] == b["id"]
+
+
+def test_muitas_senhas_erradas_bloqueiam_sem_consultar_o_aplis(cliente, monkeypatch):
+    chamadas = []
+
+    def conferir(usuario, senha):
+        chamadas.append(usuario)
+        raise credenciais.LoginAplisRecusado()
+    monkeypatch.setattr(credenciais, "conferir_no_aplis", conferir)
+    for _ in range(5):
+        assert entrar(cliente, senha="errada").status_code == 401
+    r = entrar(cliente, "MARIA.LAPP", senha="errada")
+    assert r.status_code == 429 and "Retry-After" in r.headers and "min" in r.json()["detail"]
+    assert len(chamadas) == 5  # a 6ª tentativa nem chega ao apLIS
+    # outro usuário do mesmo endereço continua podendo entrar
+    assert entrar(cliente, "admin", "senha-de-teste-123").status_code == 200
+
+
+def test_limite_por_endereco(cliente, aplis_aceita):
+    from app import limite_login
+    for i in range(limite_login.MAX_POR_ENDERECO):
+        entrar(cliente, f"usuario{i}", "errada")
+    assert entrar(cliente).status_code == 429
+
+
+def test_login_certo_zera_a_contagem(cliente, aplis_aceita):
+    for _ in range(4):
+        entrar(cliente, senha="errada")
+    assert entrar(cliente).status_code == 200
+    for _ in range(4):
+        assert entrar(cliente, senha="errada").status_code == 401
+
+
+def test_sair_invalida_o_cookie_mesmo_copiado(cliente, aplis_aceita):
+    from app.auth import COOKIE
+    entrar(cliente)
+    copia = cliente.cookies.get(COOKIE)
+    assert cliente.get("/api/v1/auth/eu").status_code == 200
+    cliente.post("/api/v1/auth/logout")
+    cliente.cookies.set(COOKIE, copia)
+    assert cliente.get("/api/v1/auth/eu").status_code == 401
+    cliente.cookies.clear()
+    entrar(cliente)  # entrar de novo gera uma sessão nova, que vale
+    assert cliente.get("/api/v1/auth/eu").status_code == 200
+
+
+def test_cookie_estrito_e_seguro_com_https(cliente, aplis_aceita, monkeypatch):
+    monkeypatch.setenv("COOKIE_SEGURO", "1")
+    r = entrar(cliente)
+    cab = r.headers["set-cookie"].lower()
+    assert "httponly" in cab and "samesite=strict" in cab and "secure" in cab
+
+
+def test_certificado_do_painel(tmp_path):
+    from cryptography import x509
+    from app.certificado import gerar
+    crt, key, novo = gerar(tmp_path / "tls", ["192.168.1.174", "pc-do-robo"])
+    assert novo and key.is_file()
+    cert = x509.load_pem_x509_certificate(crt.read_bytes())
+    san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert "pc-do-robo" in san.get_values_for_type(x509.DNSName)
+    assert "localhost" in san.get_values_for_type(x509.DNSName)
+    assert "192.168.1.174" in [str(i) for i in san.get_values_for_type(x509.IPAddress)]
+    assert gerar(tmp_path / "tls")[2] is False  # não sobrescreve
