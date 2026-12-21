@@ -32,4 +32,6 @@ if (-not (Test-Path $Env)) {
     Write-Host "Senha inicial do usuário admin do painel: $senhaAdmin  (anote; ela fica no .env)" -ForegroundColor Yellow
 }
 New-Item -ItemType Directory -Force $Dados, $Logs | Out-Null
+Write-Host "Criando o certificado HTTPS do painel..."
+Garantir-Certificado
 Write-Host "Pronto. Revise o .env (ROBO_MODO=real para operar o apLIS) e rode 'Iniciar Robo IHQ.bat'." -ForegroundColor Green

@@ -30,7 +30,7 @@ def get_engine():
 
 _COLUNAS_NOVAS = {  # bancos criados antes destas colunas (instalação sem Alembic, ex.: PC do João)
     "execucao": {"aplis_usuario": "VARCHAR", "aplis_credencial": "VARCHAR"},
-    "usuario": {"origem": "VARCHAR NOT NULL DEFAULT 'local'"},
+    "usuario": {"origem": "VARCHAR NOT NULL DEFAULT 'local'", "sessao_versao": "INTEGER NOT NULL DEFAULT 0"},
 }
 
 

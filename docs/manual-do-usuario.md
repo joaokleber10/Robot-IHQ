@@ -3,8 +3,12 @@
 O robô abre as imuno-histoquímicas no apLIS e as leva até a Microscopia, a partir de uma lista de casos.
 
 ## Entrar
-1. Abra o painel no navegador (o endereço é passado pela equipe, por exemplo `http://PC-DO-ROBO:8000`).
-2. Entre com o **mesmo usuário e senha do apLIS**.
+1. Abra o painel no navegador (o endereço é passado pela equipe, por exemplo `https://PC-DO-ROBO:8000`).
+   Se o navegador avisar que a conexão não é particular, confira se o endereço é o do PC do robô e continue
+   (ou peça para instalarem o certificado do robô neste PC).
+2. Entre com o **mesmo usuário e senha do apLIS**. Só quem a equipe cadastrou como administrador muda configurações.
+3. Depois de 5 senhas erradas, o login fica bloqueado por até 15 minutos.
+4. Ao terminar, clique em **Sair**: a sessão é encerrada.
 
 ## Rodar uma lista
 1. Em **Processar lista**, arraste o PDF "Imunos a abrir" ou uma planilha Excel com os números dos casos de origem (126-...).
