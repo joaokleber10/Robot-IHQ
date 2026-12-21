@@ -1,6 +1,7 @@
 ﻿# Instala o Robô IHQ neste computador (Windows). Pode rodar de novo para atualizar dependências.
 # Precisa de: Python 3.12+ e Node.js 20+ instalados (python e npm no PATH).
 . "$PSScriptRoot\comum.ps1"
+if ($Instalado) { throw "Este Robô IHQ veio do instalador (.exe). Para atualizar, rode o instalador da versão nova." }
 
 Write-Host "== Robô IHQ: instalação ==" -ForegroundColor Cyan
 foreach ($cmd in "python", "npm") {
@@ -20,7 +21,7 @@ Write-Host "Gerando o painel..."
 Push-Location $Frontend
 try { npm ci; npm run build } finally { Pop-Location }
 
-$Env = Join-Path $Raiz ".env"
+$Env = $EnvArquivo
 if (-not (Test-Path $Env)) {
     Write-Host "Criando o .env a partir do .env.exemplo..."
     $segredo = & $Python -c "import secrets;print(secrets.token_urlsafe(48))"

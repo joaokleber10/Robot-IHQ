@@ -32,7 +32,8 @@ de começar, acompanhar cada caso em tempo real, liberar gravações uma a uma q
 - [Arquitetura](#arquitetura)
 - [Fluxo de cada caso](#fluxo-de-cada-caso)
 - [Segurança](#segurança)
-- [Instalação no Windows](#instalação-no-windows-recomendado)
+- [Instalador para o cliente (.exe)](#instalador-para-o-cliente-exe)
+- [Instalação no Windows pelo código](#instalação-no-windows-pelo-código)
 - [Instalação com Docker](#instalação-com-docker)
 - [Configuração](#configuração)
 - [Uso](#uso)
@@ -109,7 +110,7 @@ O prefixo muda a cada ano: `1AA-` identifica caso de origem (126 em 2026, 127 em
 - A senha do apLIS fica cifrada na memória da API e, enquanto a lista roda, na execução; é apagada ao final.
   Nenhuma senha aparece no código, nos logs ou no painel.
 - No Windows o painel roda em **HTTPS** com um certificado próprio do PC do robô (criado na instalação, em
-  `backend\dados\tls\`), e o cookie de sessão só trafega por HTTPS. Assim a senha do apLIS não passa aberta pela rede.
+  `backend\dados\tls\` ou, pelo instalador .exe, em `C:\ProgramData\Robo IHQ\dados\tls\`), e o cookie de sessão só trafega por HTTPS. Assim a senha do apLIS não passa aberta pela rede.
 - Quem entra com o login do apLIS é **operador**; só os usuários listados em `ADMINS_APLIS` são administradores.
 - Depois de **5 senhas erradas** para o mesmo usuário (ou 20 do mesmo computador) em 15 minutos, o login fica
   bloqueado por até 15 minutos, sem consultar o apLIS.
@@ -119,7 +120,38 @@ O prefixo muda a cada ano: `1AA-` identifica caso de origem (126 em 2026, 127 em
 - Os seletores das telas (`backend/config.padrao.json`) devem ser **calibrados** com uma requisição de teste, com o
   responsável acompanhando, antes do uso em casos reais.
 
-## Instalação no Windows (recomendado)
+## Instalador para o cliente (.exe)
+
+O jeito recomendado de entregar o robô: um único **`RoboIHQ-Setup-<versão>.exe`** que já traz Python, navegador do
+robô e painel. O PC do cliente não precisa de Python, Node.js nem internet para instalar (Windows 10/11 64 bits).
+
+**O que o instalador faz**
+
+- Instala o programa em `C:\Program Files\Robo IHQ` e guarda dados, logs, `.env` e certificado em
+  `C:\ProgramData\Robo IHQ` (só o administrador do PC e o usuário que instalou têm acesso).
+- Pergunta quais usuários do apLIS são **administradores** do painel (`ADMINS_APLIS`) e se o robô deve **operar o
+  apLIS de verdade** ou só simular. Cria o `.env` com segredo e senha reserva do `admin`, mostrada na última tela.
+- Cria o certificado HTTPS do painel e o marca como confiável **neste PC**, então `https://localhost:8000` abre sem aviso.
+- Atalhos no menu Iniciar: **Robô IHQ** (liga, se preciso, e abre o painel), **Parar o Robô IHQ** e
+  **Dados e logs**. Opções: ligar sozinho ao entrar no Windows (marcada), atalho na Área de Trabalho e liberar o
+  painel na rede privada do laboratório.
+- **Atualizar:** rode o `.exe` da versão nova por cima. O robô é desligado, o código é trocado e a configuração e os
+  dados ficam como estavam.
+- **Desinstalar:** pelo menu Iniciar ou em *Configurações > Aplicativos*. Desliga o robô e tira a regra de firewall,
+  a tarefa de início e o certificado confiável. Os dados em `C:\ProgramData\Robo IHQ` **ficam**; apague à mão se não
+  precisar mais.
+
+**Como gerar o .exe**
+
+- Pelo GitHub (não precisa de Windows): *Actions > Instalador do Windows > Run workflow*. O instalador é gerado,
+  instalado, ligado e desinstalado num Windows limpo, e fica para baixar em *Artifacts* (`RoboIHQ-Setup`).
+  Ao criar uma tag `v1.2.1`, o `.exe` também é anexado à versão em *Releases*.
+- Num Windows com Node.js 20+ e Inno Setup 6: `powershell -ExecutionPolicy Bypass -File instalador\construir.ps1`
+  (resultado em `saida\`). A versão vem de `frontend/package.json`.
+
+## Instalação no Windows pelo código
+
+Para desenvolvimento ou para o PC do João, que roda direto do repositório.
 
 **Pré-requisitos:** Windows 10/11, Python 3.12+ e Node.js 20+.
 
@@ -240,6 +272,7 @@ robot-ihq/
 │   ├── tests/            # Testes (pytest)
 │   └── config.padrao.json
 ├── frontend/             # Painel React + Vite + TypeScript
+├── instalador/           # Instalador .exe para o cliente (Inno Setup) e teste de ponta a ponta
 ├── windows/              # Scripts de instalação e operação no Windows
 ├── legado/               # Robô v1 de linha de comando (mapeamento de telas)
 ├── docs/                 # Manual do usuário e requisitos
