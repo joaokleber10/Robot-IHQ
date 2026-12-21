@@ -59,6 +59,9 @@ class Settings:
     admin_usuario: str = field(default_factory=lambda: os.environ.get("ADMIN_USUARIO", "admin"))
     admin_senha_inicial: str = field(default_factory=lambda: os.environ.get("ADMIN_SENHA_INICIAL", ""), repr=False)
     cookie_seguro: bool = field(default_factory=lambda: os.environ.get("COOKIE_SEGURO", "0") == "1")
+    # Usuários do apLIS que entram como administradores do painel (separe por vírgula). Os demais entram como operador.
+    admins_aplis: frozenset[str] = field(default_factory=lambda: frozenset(
+        u.lower() for u in _lista(os.environ.get("ADMINS_APLIS", ""))))
     retencao_dias: int = field(default_factory=lambda: int(os.environ.get("RETENCAO_DIAS", "90")))
 
     @property

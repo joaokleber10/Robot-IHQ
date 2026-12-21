@@ -51,6 +51,7 @@ class Usuario(SQLModel, table=True):
     papel: Papel = Papel.operador
     ativo: bool = True
     origem: str = "local"  # "local" (senha do painel) ou "aplis" (entra com o login do apLIS)
+    sessao_versao: int = 0  # muda ao sair do painel: invalida os cookies de sessão já emitidos
 
 
 class Execucao(SQLModel, table=True):

@@ -19,7 +19,9 @@ def ambiente(tmp_path, monkeypatch):
     monkeypatch.setenv("ADMIN_SENHA_INICIAL", "senha-de-teste-123")
     monkeypatch.setenv("ROBO_MODO", "simulacao")
     monkeypatch.setenv("CORS_ORIGINS", "http://painel.lab:8080")
-    from app import db
+    monkeypatch.delenv("ADMINS_APLIS", raising=False)
+    from app import db, limite_login
+    limite_login.limpar()
     db.reset_engine()
     from sqlmodel import SQLModel
     import app.models  # noqa: F401  (registra as tabelas)
