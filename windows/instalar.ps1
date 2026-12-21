@@ -1,37 +1,127 @@
-﻿# Instala o Robô IHQ neste computador (Windows). Pode rodar de novo para atualizar dependências.
-# Precisa de: Python 3.12+ e Node.js 20+ instalados (python e npm no PATH).
+﻿# Prepara este computador para o Robô IHQ, de ponta a ponta. Pode rodar de novo para atualizar.
+# Se faltar Python 3.12+ ou Node.js 20+, instala pelo winget (pode pedir confirmação do Windows).
+# -SemPerguntas: responde "não" a tudo (modo simulação, sem atalhos extras) — usado no teste automático.
+param([switch]$SemPerguntas)
 . "$PSScriptRoot\comum.ps1"
 
-Write-Host "== Robô IHQ: instalação ==" -ForegroundColor Cyan
-foreach ($cmd in "python", "npm") {
-    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "Não achei '$cmd'. Instale o Python 3.12+ e o Node.js 20+ e rode de novo." }
+function Passo($texto) { Write-Host "`n== $texto ==" -ForegroundColor Cyan }
+function Perguntar($texto, $padrao = "S") {
+    if ($SemPerguntas) { return $false }
+    $r = Read-Host "$texto (S/N) [$padrao]"
+    if (-not $r) { $r = $padrao }
+    return $r -match '^[sSyY]'
+}
+function Atualizar-Path {
+    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+}
+# Acha um Python 3.12+ que funcione (o "python" da Microsoft Store é só um atalho que não roda nada)
+function Achar-Python {
+    foreach ($c in "py -3", "python") {
+        $partes = $c -split ' '
+        if (-not (Get-Command $partes[0] -ErrorAction SilentlyContinue)) { continue }
+        $resto = @($partes | Select-Object -Skip 1)
+        $v = & $partes[0] @resto -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null
+        if ($LASTEXITCODE -eq 0 -and $v -and [version]"$v" -ge [version]"3.12") { return $c }
+    }
+    return $null
+}
+function Instalar-Com-Winget($id, $nome) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "Falta o $nome e este Windows não tem o winget. Instale o $nome à mão e rode de novo."
+    }
+    Write-Host "Instalando $nome pelo winget..."
+    winget install --id $id -e --silent --accept-package-agreements --accept-source-agreements
+    Atualizar-Path
 }
 
-if (-not (Test-Path $Python)) {
-    Write-Host "Criando o ambiente do Python..."
-    python -m venv $Venv
-}
-& $Python -m pip install --upgrade pip --quiet
-& $Python -m pip install -r (Join-Path $Backend "requirements.txt")
+Write-Host "== Robô IHQ: preparando este computador ==" -ForegroundColor Cyan
+
+Passo "Python"
+$py = Achar-Python
+if (-not $py) { Instalar-Com-Winget "Python.Python.3.13" "Python 3.13"; $py = Achar-Python }
+if (-not $py) { throw "O Python foi instalado mas ainda não aparece. Feche esta janela e rode o Instalar.bat de novo." }
+$pyPartes = $py -split ' '
+$pyArgs = @($pyPartes | Select-Object -Skip 1)
+Write-Host "Usando: $py"
+
+Passo "Node.js (só para montar o painel)"
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Instalar-Com-Winget "OpenJS.NodeJS.LTS" "Node.js LTS" }
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "O Node.js foi instalado mas ainda não aparece. Feche esta janela e rode o Instalar.bat de novo." }
+
+Passo "Ambiente do robô"
+if (-not (Test-Path $Python)) { & $pyPartes[0] @pyArgs -m venv $Venv; if ($LASTEXITCODE -ne 0) { throw "Não consegui criar o ambiente do Python." } }
+& $Python -m pip install --upgrade pip --quiet --disable-pip-version-check
+& $Python -m pip install -r (Join-Path $Backend "requirements.txt") --disable-pip-version-check
+if ($LASTEXITCODE -ne 0) { throw "Falhou a instalação das dependências do Python." }
 Write-Host "Instalando o navegador do robô (Chromium)..."
 & $Python -m playwright install chromium
+if ($LASTEXITCODE -ne 0) { throw "Falhou a instalação do navegador do robô." }
 
-Write-Host "Gerando o painel..."
+Passo "Painel"
 Push-Location $Frontend
-try { npm ci; npm run build } finally { Pop-Location }
+try {
+    npm ci; if ($LASTEXITCODE -ne 0) { throw "npm ci falhou." }
+    npm run build; if ($LASTEXITCODE -ne 0) { throw "A montagem do painel falhou." }
+} finally { Pop-Location }
 
-$Env = Join-Path $Raiz ".env"
-if (-not (Test-Path $Env)) {
-    Write-Host "Criando o .env a partir do .env.exemplo..."
+Passo "Configuração (.env)"
+New-Item -ItemType Directory -Force $Dados, $Logs | Out-Null
+if (-not (Test-Path $EnvArquivo)) {
     $segredo = & $Python -c "import secrets;print(secrets.token_urlsafe(48))"
     $senhaAdmin = & $Python -c "import secrets;print(secrets.token_urlsafe(12))"
-    (Get-Content (Join-Path $Raiz ".env.exemplo") -Encoding UTF8) `
+    $admins = ""
+    if (-not $SemPerguntas) {
+        $admins = Read-Host "Usuários do apLIS que serão ADMINISTRADORES do painel (separe por vírgula)"
+        $admins = ($admins -split '[,;\s]+' | Where-Object { $_ }) -join ","
+    }
+    $modo = if (Perguntar "O robô deve operar o apLIS de verdade? (N = só simulação, para treinar)" "N") { "real" } else { "simulacao" }
+    $linhas = (Get-Content (Join-Path $Raiz ".env.exemplo") -Encoding UTF8) `
         -replace '^SESSION_SECRET=.*$', "SESSION_SECRET=$segredo" `
-        -replace '^ADMIN_SENHA_INICIAL=.*$', "ADMIN_SENHA_INICIAL=$senhaAdmin" |
-        Set-Content $Env -Encoding UTF8
-    Write-Host "Senha inicial do usuário admin do painel: $senhaAdmin  (anote; ela fica no .env)" -ForegroundColor Yellow
+        -replace '^ADMIN_SENHA_INICIAL=.*$', "ADMIN_SENHA_INICIAL=$senhaAdmin" `
+        -replace '^ADMINS_APLIS=.*$', "ADMINS_APLIS=$admins" `
+        -replace '^ROBO_MODO=.*$', "ROBO_MODO=$modo"
+    [IO.File]::WriteAllLines($EnvArquivo, [string[]]$linhas, (New-Object Text.UTF8Encoding $false))
+    Write-Host "Senha reserva do usuário admin do painel: $senhaAdmin  (anote; ela fica no .env)" -ForegroundColor Yellow
+} else {
+    Write-Host "O .env já existe e foi mantido."
 }
-New-Item -ItemType Directory -Force $Dados, $Logs | Out-Null
-Write-Host "Criando o certificado HTTPS do painel..."
+
+Passo "Certificado HTTPS do painel"
 Garantir-Certificado
-Write-Host "Pronto. Revise o .env (ROBO_MODO=real para operar o apLIS) e rode 'Iniciar Robo IHQ.bat'." -ForegroundColor Green
+$cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 (Join-Path $Tls "painel.crt")
+$loja = New-Object Security.Cryptography.X509Certificates.X509Store "Root", "CurrentUser"
+$loja.Open("ReadWrite")
+try {
+    if (-not ($loja.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)) {
+        if (Perguntar "Confiar no certificado do painel neste usuário? (tira o aviso do navegador; o Windows vai pedir confirmação)" "S") {
+            $loja.Add($cert)
+        }
+    }
+} finally { $loja.Close() }
+
+Passo "Atalhos"
+$ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+$icone = Join-Path $PSScriptRoot "robo-ihq.ico"
+$shell = New-Object -ComObject WScript.Shell
+function Criar-Atalho($arquivo, $script, $extra = "") {
+    $a = $shell.CreateShortcut($arquivo)
+    $a.TargetPath = $ps
+    $a.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $PSScriptRoot $script)`" $extra"
+    $a.WorkingDirectory = $PSScriptRoot
+    $a.IconLocation = $icone
+    $a.Save()
+}
+$menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Robô IHQ"
+New-Item -ItemType Directory -Force $menu | Out-Null
+Criar-Atalho (Join-Path $menu "Robô IHQ.lnk") "abrir.ps1"
+Criar-Atalho (Join-Path $menu "Parar o Robô IHQ.lnk") "parar.ps1"
+if (Perguntar "Criar atalho na Área de Trabalho?" "S") {
+    Criar-Atalho (Join-Path ([Environment]::GetFolderPath("Desktop")) "Robô IHQ.lnk") "abrir.ps1"
+}
+$inicio = Join-Path ([Environment]::GetFolderPath("Startup")) "Robô IHQ.lnk"
+if (Perguntar "Ligar o robô sozinho quando $env:USERNAME entrar no Windows?" "S") {
+    Criar-Atalho $inicio "abrir.ps1" "-SemNavegador"
+}
+
+Write-Host "`nPronto! Use o atalho 'Robô IHQ' no menu Iniciar para ligar o robô e abrir o painel (https://localhost:$Porta)." -ForegroundColor Green
+Write-Host "Para liberar o painel para outros PCs da rede: rode windows\liberar-na-rede.ps1 como administrador."
