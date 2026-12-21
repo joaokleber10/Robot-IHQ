@@ -3,6 +3,11 @@
 #  - instalado pelo "RoboIHQ-Setup.exe": Python próprio em <programa>\python, dados em C:\ProgramData\Robo IHQ;
 #  - pelo código (Instalar.bat): venv em backend\.venv e dados em backend\dados.
 $ErrorActionPreference = "Stop"
+# Windows PowerShell 5.1 chamado de dentro do PowerShell 7 herda os módulos do 7 e quebra (ex.: unidade Cert:).
+if ($PSVersionTable.PSVersion.Major -le 5 -and $env:PSModulePath) {
+    $env:PSModulePath = ($env:PSModulePath -split ';' |
+        Where-Object { $_ -and $_ -notmatch '\\PowerShell\\7' -and $_ -notmatch '\\Documents\\PowerShell\\' }) -join ';'
+}
 $Raiz     = Split-Path -Parent $PSScriptRoot
 $Backend  = Join-Path $Raiz "backend"
 $Frontend = Join-Path $Raiz "frontend"
@@ -48,4 +53,11 @@ function Testar-Api {
         [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
     }
     try { return Invoke-RestMethod "https://127.0.0.1:$Porta/api/v1/health" -TimeoutSec 2 @extra } catch { return $null }
+}
+
+# Raiz confiável da máquina (sem depender da unidade Cert:)
+function Abrir-RaizMaquina {
+    $loja = New-Object Security.Cryptography.X509Certificates.X509Store "Root", "LocalMachine"
+    $loja.Open("ReadWrite")
+    return $loja
 }

@@ -59,7 +59,6 @@ Name: "{autodesktop}\Robô IHQ"; Filename: "powershell.exe"; Parameters: "-NoPro
 Name: "{userstartup}\Robô IHQ"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\abrir.ps1"" -SemNavegador"; IconFilename: "{app}\robo-ihq.ico"; Tasks: comwindows
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\configurar.ps1"" {code:ParametrosConfigurar}"; StatusMsg: "Preparando dados, configuração e HTTPS..."; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\abrir.ps1"""; Description: "Abrir o Robô IHQ agora"; Flags: postinstall nowait runasoriginaluser skipifsilent
 
 [UninstallRun]
@@ -130,6 +129,22 @@ begin
     Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + Parar + '" -Silencioso', '',
       SW_HIDE, ewWaitUntilTerminated, Codigo);
   Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Codigo: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    WizardForm.StatusLabel.Caption := 'Preparando dados, configuração e HTTPS...';
+    if not Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' +
+        ExpandConstant('{app}\windows\configurar.ps1') + '" ' + ParametrosConfigurar(''), '',
+        SW_HIDE, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
+      SuppressibleMsgBox('A configuração do Robô IHQ não terminou (código ' + IntToStr(Codigo) + '). ' +
+        'Veja o arquivo ' + PastaDados() + '\logs\configurar.log e rode o instalador de novo.',
+        mbError, MB_OK, IDOK);
+  end;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

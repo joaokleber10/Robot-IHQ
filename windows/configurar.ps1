@@ -31,9 +31,10 @@ if (-not (Test-Path $EnvArquivo)) {
 Garantir-Certificado
 $crt = Join-Path $Tls "painel.crt"
 $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $crt
-if (-not (Get-ChildItem Cert:\LocalMachine\Root | Where-Object Thumbprint -eq $cert.Thumbprint)) {
-    Import-Certificate -FilePath $crt -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-}
+$loja = Abrir-RaizMaquina
+try {
+    if (-not ($loja.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)) { $loja.Add($cert) }
+} finally { $loja.Close() }
 
 # Só o administrador do PC e o usuário que roda o robô leem os dados (há dados de paciente e o segredo da sessão)
 if ($Usuario) {

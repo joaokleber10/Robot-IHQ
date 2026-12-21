@@ -8,5 +8,7 @@ Unregister-ScheduledTask -TaskName "Robo IHQ" -Confirm:$false -ErrorAction Silen
 $crt = Join-Path $Tls "painel.crt"
 if (Test-Path $crt) {
     $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $crt
-    Get-ChildItem Cert:\LocalMachine\Root | Where-Object Thumbprint -eq $cert.Thumbprint | Remove-Item -ErrorAction SilentlyContinue
+    $loja = Abrir-RaizMaquina
+    try { $loja.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint | ForEach-Object { $loja.Remove($_) } }
+    finally { $loja.Close() }
 }
