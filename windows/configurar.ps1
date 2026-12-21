@@ -38,8 +38,11 @@ try {
 
 # Só o administrador do PC e o usuário que roda o robô leem os dados (há dados de paciente e o segredo da sessão)
 if ($Usuario) {
-    & icacls $PastaDados /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "${Usuario}:(OI)(CI)M" /T /Q | Out-Null
+    # Permissões só na pasta raiz; tudo dentro dela volta a herdar dela (as marcas de herança não valem em arquivos)
+    & icacls $PastaDados /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "${Usuario}:(OI)(CI)M" /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Não consegui ajustar as permissões de $PastaDados para $Usuario." }
+    & icacls (Join-Path $PastaDados "*") /reset /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Não consegui aplicar as permissões dentro de $PastaDados." }
 }
 
 Remove-NetFirewallRule -DisplayName "Robo IHQ - painel" -ErrorAction SilentlyContinue

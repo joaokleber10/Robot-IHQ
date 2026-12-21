@@ -15,6 +15,10 @@ Write-Host "== Instalando =="
 $p = Start-Process $Instalador -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=rede",
     "/LOG=$env:TEMP\robo-ihq-setup.log" -Wait -PassThru
 if ($p.ExitCode -ne 0) { Get-Content "$env:TEMP\robo-ihq-setup.log" -Tail 60; Falha "instalador saiu com $($p.ExitCode)" }
+if (Test-Path "$Dados\logs\configurar.log") {
+    $cfg = Get-Content "$Dados\logs\configurar.log" -Raw
+    if ($cfg -notmatch "Robô IHQ configurado|Rob. IHQ configurado") { Falha "configurar.ps1 não terminou" }
+} else { Falha "configurar.ps1 não rodou" }
 foreach ($f in "$App\python\python.exe", "$App\frontend\dist\index.html", "$App\windows\abrir.ps1", "$Dados\.env",
                "$Dados\dados\tls\painel.crt") {
     if (-not (Test-Path $f)) { Falha "faltou $f" }
