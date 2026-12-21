@@ -3,9 +3,12 @@
 O robô abre as imuno-histoquímicas no apLIS e as leva até a Microscopia, a partir de uma lista de casos.
 
 ## Entrar
+<<<<<<< HEAD
 - No próprio PC do robô, use o atalho **Robô IHQ** no menu Iniciar (ou na Área de Trabalho): ele liga o robô,
   se estiver desligado, e abre o painel. **Parar o Robô IHQ** desliga.
 
+=======
+>>>>>>> origin/main
 1. Abra o painel no navegador (o endereço é passado pela equipe, por exemplo `https://PC-DO-ROBO:8000`).
    Se o navegador avisar que a conexão não é particular, confira se o endereço é o do PC do robô e continue
    (ou peça para instalarem o certificado do robô neste PC).
