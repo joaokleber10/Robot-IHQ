@@ -242,3 +242,14 @@ def test_conta_local_que_o_apLIS_recusa_continua_entrando(logado, aplis_aceita, 
     monkeypatch.delenv("APLIS_SENHA", raising=False)
     logado.post("/api/v1/usuarios", json={"nome": "ana.local", "senha": "outra-senha-1", "papel": "operador"})
     assert entrar(logado, "ana.local", "outra-senha-1").status_code == 200
+
+
+def test_robo_reiniciado_pede_para_entrar_de_novo(cliente, aplis_aceita, monkeypatch):
+    monkeypatch.setenv("ROBO_MODO", "real")
+    monkeypatch.delenv("APLIS_USUARIO", raising=False)
+    monkeypatch.delenv("APLIS_SENHA", raising=False)
+    entrar(cliente)
+    credenciais._memoria.clear()  # como se a API tivesse reiniciado com o cookie ainda válido
+    ex = cliente.post("/api/v1/execucoes/avulsa", json={"original": "126-12345"}).json()
+    r = cliente.post(f"/api/v1/execucoes/{ex['id']}/iniciar")
+    assert r.status_code == 409 and "Sair e entre de novo" in r.json()["detail"]
