@@ -29,6 +29,23 @@ def _recusar(dados: Login, endereco: str | None) -> HTTPException:
     return HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha incorretos.")
 
 
+def _login_aplis_da_conta_local(u: Usuario, usuario: str, senha: str) -> None:
+    """Conta do painel com o mesmo nome e senha de um login do apLIS (ex.: admin criado com os dados do apLIS).
+
+    No modo real, sem conta do apLIS no .env, a lista não teria com que entrar no apLIS. Então tenta o mesmo
+    usuário e senha no apLIS; se o apLIS aceitar, guarda como o login da sessão. Se não, segue só como conta local.
+    """
+    s = get_settings()
+    if s.robo_modo != "real" or (s.aplis_usuario and s.aplis_senha):
+        return
+    try:
+        credenciais.conferir_no_aplis(usuario, senha)
+    except (credenciais.LoginAplisRecusado, credenciais.AplisIndisponivel):
+        return
+    credenciais.guardar_na_sessao(u.id, usuario, senha, DURACAO_S)
+    log.info("Conta do painel %s também aceita no apLIS: listas reais usam esse login.", u.nome)
+
+
 @router.post("/auth/login", response_model=UsuarioOut)
 def login(dados: Login, request: Request, response: Response, session: Session = Depends(get_session)):
     """Entra com a senha do painel (usuários locais, ex.: admin) ou com o login do apLIS (decisão do João, 18/12)."""
@@ -48,6 +65,7 @@ def login(dados: Login, request: Request, response: Response, session: Session =
     if u and u.origem == "local":
         if not u.ativo or not conferir_senha(dados.senha, u.senha_hash):
             raise _recusar(dados, endereco)
+        _login_aplis_da_conta_local(u, dados.usuario, dados.senha)
     else:
         if u and not u.ativo:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Este usuário está desativado no painel.")

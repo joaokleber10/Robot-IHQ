@@ -218,3 +218,27 @@ def test_certificado_do_painel(tmp_path):
     assert "localhost" in san.get_values_for_type(x509.DNSName)
     assert "192.168.1.174" in [str(i) for i in san.get_values_for_type(x509.IPAddress)]
     assert gerar(tmp_path / "tls")[2] is False  # não sobrescreve
+
+
+def test_conta_local_com_os_dados_do_apLIS_roda_lista_real(logado, aplis_aceita, monkeypatch):
+    """Admin criado no .env com o mesmo usuário e senha do apLIS: no modo real, a lista usa esse login."""
+    credenciais._memoria.clear()  # logins de outros testes ficam na memória do processo
+    monkeypatch.setenv("ROBO_MODO", "real")
+    monkeypatch.delenv("APLIS_USUARIO", raising=False)
+    monkeypatch.delenv("APLIS_SENHA", raising=False)
+    r = logado.post("/api/v1/usuarios", json={"nome": "maria.lapp", "senha": SENHA, "papel": "admin"})
+    assert r.status_code == 201, r.text
+    assert entrar(logado).status_code == 200  # conta local; a senha também vale no apLIS
+    ex = logado.post("/api/v1/execucoes/avulsa", json={"original": "126-12345"}).json()
+    r = logado.post(f"/api/v1/execucoes/{ex['id']}/iniciar")
+    assert r.status_code == 200, r.text
+    assert r.json()["aplis_usuario"] == "maria.lapp"
+    logado.post(f"/api/v1/execucoes/{ex['id']}/cancelar")
+
+
+def test_conta_local_que_o_apLIS_recusa_continua_entrando(logado, aplis_aceita, monkeypatch):
+    monkeypatch.setenv("ROBO_MODO", "real")
+    monkeypatch.delenv("APLIS_USUARIO", raising=False)
+    monkeypatch.delenv("APLIS_SENHA", raising=False)
+    logado.post("/api/v1/usuarios", json={"nome": "ana.local", "senha": "outra-senha-1", "papel": "operador"})
+    assert entrar(logado, "ana.local", "outra-senha-1").status_code == 200
