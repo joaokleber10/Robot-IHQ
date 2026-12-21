@@ -32,8 +32,7 @@ de começar, acompanhar cada caso em tempo real, liberar gravações uma a uma q
 - [Arquitetura](#arquitetura)
 - [Fluxo de cada caso](#fluxo-de-cada-caso)
 - [Segurança](#segurança)
-- [Instalador para o cliente (.exe)](#instalador-para-o-cliente-exe)
-- [Instalação no Windows pelo código](#instalação-no-windows-pelo-código)
+- [Instalação no Windows](#instalação-no-windows-recomendado)
 - [Instalação com Docker](#instalação-com-docker)
 - [Configuração](#configuração)
 - [Uso](#uso)
@@ -110,7 +109,7 @@ O prefixo muda a cada ano: `1AA-` identifica caso de origem (126 em 2026, 127 em
 - A senha do apLIS fica cifrada na memória da API e, enquanto a lista roda, na execução; é apagada ao final.
   Nenhuma senha aparece no código, nos logs ou no painel.
 - No Windows o painel roda em **HTTPS** com um certificado próprio do PC do robô (criado na instalação, em
-  `backend\dados\tls\` ou, pelo instalador .exe, em `C:\ProgramData\Robo IHQ\dados\tls\`), e o cookie de sessão só trafega por HTTPS. Assim a senha do apLIS não passa aberta pela rede.
+  `backend\dados\tls\`), e o cookie de sessão só trafega por HTTPS. Assim a senha do apLIS não passa aberta pela rede.
 - Quem entra com o login do apLIS é **operador**; só os usuários listados em `ADMINS_APLIS` são administradores.
 - Depois de **5 senhas erradas** para o mesmo usuário (ou 20 do mesmo computador) em 15 minutos, o login fica
   bloqueado por até 15 minutos, sem consultar o apLIS.
@@ -120,50 +119,18 @@ O prefixo muda a cada ano: `1AA-` identifica caso de origem (126 em 2026, 127 em
 - Os seletores das telas (`backend/config.padrao.json`) devem ser **calibrados** com uma requisição de teste, com o
   responsável acompanhando, antes do uso em casos reais.
 
-## Instalador para o cliente (.exe)
+## Instalação no Windows (recomendado)
 
-O jeito recomendado de entregar o robô: um único **`RoboIHQ-Setup-<versão>.exe`** que já traz Python, navegador do
-robô e painel. O PC do cliente não precisa de Python, Node.js nem internet para instalar (Windows 10/11 64 bits).
+**Pré-requisitos:** Windows 10/11 com internet. Se faltar Python 3.12+ ou Node.js 20+, o `Instalar.bat` instala
+pelo `winget` (o Windows pode pedir confirmação).
 
-**O que o instalador faz**
-
-- Instala o programa em `C:\Program Files\Robo IHQ` e guarda dados, logs, `.env` e certificado em
-  `C:\ProgramData\Robo IHQ` (só o administrador do PC e o usuário que instalou têm acesso).
-- Pergunta quais usuários do apLIS são **administradores** do painel (`ADMINS_APLIS`) e se o robô deve **operar o
-  apLIS de verdade** ou só simular. Cria o `.env` com segredo e senha reserva do `admin`, mostrada na última tela.
-- Cria o certificado HTTPS do painel e o marca como confiável **neste PC**, então `https://localhost:8000` abre sem aviso.
-- Atalhos no menu Iniciar: **Robô IHQ** (liga, se preciso, e abre o painel), **Parar o Robô IHQ** e
-  **Dados e logs**. Opções: ligar sozinho ao entrar no Windows (marcada), atalho na Área de Trabalho e liberar o
-  painel na rede privada do laboratório.
-- **Atualizar:** rode o `.exe` da versão nova por cima. O robô é desligado, o código é trocado e a configuração e os
-  dados ficam como estavam.
-- **Desinstalar:** pelo menu Iniciar ou em *Configurações > Aplicativos*. Desliga o robô e tira a regra de firewall,
-  a tarefa de início e o certificado confiável. Os dados em `C:\ProgramData\Robo IHQ` **ficam**; apague à mão se não
-  precisar mais.
-
-**Como gerar o .exe**
-
-- Pelo GitHub (não precisa de Windows): *Actions > Instalador do Windows > Run workflow*. O instalador é gerado,
-  instalado, ligado e desinstalado num Windows limpo, e fica para baixar em *Artifacts* (`RoboIHQ-Setup`).
-  Ao criar uma tag `v1.2.1`, o `.exe` também é anexado à versão em *Releases*.
-- Num Windows com Node.js 20+ e Inno Setup 6: `powershell -ExecutionPolicy Bypass -File instalador\construir.ps1`
-  (resultado em `saida\`). A versão vem de `frontend/package.json`.
-
-## Instalação no Windows pelo código
-
-Para desenvolvimento ou para o PC do João, que roda direto do repositório.
-
-**Pré-requisitos:** Windows 10/11, Python 3.12+ e Node.js 20+.
-
-Na pasta `windows/`:
+Copie a pasta do projeto para o computador do laboratório e, na pasta `windows/`:
 
 | Passo | Ação |
 |---|---|
-| 1 | Execute **`Instalar.bat`**: cria o ambiente, instala o navegador do robô, gera o painel e cria o `.env` com segredo e senha do admin. |
-| 2 | Edite o `.env` e defina `ROBO_MODO=real` para operar o apLIS (mantenha `simulacao` para treinar). |
-| 3 | **`Iniciar Robo IHQ.bat`** liga tudo e **`Parar Robo IHQ.bat`** desliga. O painel fica em `https://localhost:8000`. |
-| 4 | Para iniciar junto com o Windows: `powershell -ExecutionPolicy Bypass -File windows\iniciar-com-windows.ps1` |
-| 5 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `https://NOME-DO-PC:8000` |
+| 1 | Execute **`Instalar.bat`**. Ele instala o que faltar, prepara o ambiente do robô, o navegador e o painel, e pergunta: quem são os **administradores** (usuários do apLIS), se o robô vai **operar o apLIS de verdade** ou só simular, se pode **confiar no certificado** do painel, e se quer atalho na Área de Trabalho e **ligar junto com o Windows**. No fim mostra a senha reserva do `admin`. |
+| 2 | Use o atalho **Robô IHQ** (menu Iniciar ou Área de Trabalho): liga o robô, se estiver desligado, e abre `https://localhost:8000`. **Parar o Robô IHQ** desliga. Os `.bat` de iniciar e parar continuam funcionando. |
+| 3 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `https://NOME-DO-PC:8000` |
 
 - **Aviso de certificado:** na primeira vez, o navegador avisa que a conexão "não é particular", porque o certificado
   é do próprio PC do robô. Para tirar o aviso de vez, copie `backend\dados\tls\painel.crt` para cada PC, abra o arquivo,
@@ -171,7 +138,7 @@ Na pasta `windows/`:
   `painel.key`. Se o nome ou o IP do PC do robô mudar, apague os dois arquivos da pasta `tls` e inicie de novo.
 - Endereços antigos com `http://` param de abrir: use `https://`.
 - Logs em `backend\logs\` (`api.log` e `robo.log`).
-- Para atualizar: `git pull`, depois `Instalar.bat` e `Iniciar Robo IHQ.bat`.
+- Para atualizar: `git pull` (ou copie a pasta nova por cima, mantendo `.env` e `backend\dados`), depois `Instalar.bat`. O `.env` existente é mantido.
 - O computador precisa ficar ligado e com o usuário logado enquanto o robô trabalha. Uma lista roda por vez; as demais aguardam na fila.
 
 ## Instalação com Docker
@@ -272,7 +239,6 @@ robot-ihq/
 │   ├── tests/            # Testes (pytest)
 │   └── config.padrao.json
 ├── frontend/             # Painel React + Vite + TypeScript
-├── instalador/           # Instalador .exe para o cliente (Inno Setup) e teste de ponta a ponta
 ├── windows/              # Scripts de instalação e operação no Windows
 ├── legado/               # Robô v1 de linha de comando (mapeamento de telas)
 ├── docs/                 # Manual do usuário e requisitos

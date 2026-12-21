@@ -25,7 +25,6 @@ def carregar_dotenv() -> None:
     """Lê o .env da raiz do projeto (ou de backend/) para quem roda sem Docker.
 
     Variáveis já definidas no ambiente valem mais que o arquivo (ex.: ROBO_MODO=real na linha de comando).
-    Instalado pelo instalador do Windows, o .env fica fora da pasta do programa e vem em ROBO_IHQ_ENV.
     """
     import sys
     if "pytest" in sys.modules:
@@ -34,9 +33,7 @@ def carregar_dotenv() -> None:
         from dotenv import load_dotenv
     except ImportError:
         return
-    externo = os.environ.get("ROBO_IHQ_ENV")
-    candidatos = [Path(externo)] if externo else [RAIZ.parent / ".env", RAIZ / ".env"]
-    for arq in candidatos:
+    for arq in (RAIZ.parent / ".env", RAIZ / ".env"):
         if arq.is_file():
             load_dotenv(arq, override=False)
             return

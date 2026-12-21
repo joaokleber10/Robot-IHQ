@@ -1,8 +1,8 @@
-﻿# Liga a API (que também serve o painel) e o robô, em segundo plano. O programa lê o .env (veja comum.ps1).
+﻿# Liga a API (que também serve o painel) e o robô, em segundo plano. O .env da raiz é lido pelo programa.
 . "$PSScriptRoot\comum.ps1"
 & "$PSScriptRoot\parar.ps1" -Silencioso
 New-Item -ItemType Directory -Force $Dados, $Logs | Out-Null
-if (-not (Test-Path (Join-Path $Frontend "dist\index.html"))) { throw "O painel não foi encontrado. Rode 'Instalar.bat' (ou reinstale o Robô IHQ)." }
+if (-not (Test-Path (Join-Path $Frontend "dist\index.html"))) { throw "O painel não foi encontrado. Rode 'Instalar.bat' antes." }
 
 # HTTPS: a senha do apLIS digitada no login não passa aberta pela rede. O cookie de sessão só vai por HTTPS.
 Garantir-Certificado

@@ -32,7 +32,3 @@ dist/
 # Gerados no build
 *.tsbuildinfo
 backend/.venv/
-
-# Instalador do Windows (gerados pelo instalador/construir.ps1)
-montagem/
-saida/
