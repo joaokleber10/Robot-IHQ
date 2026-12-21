@@ -25,5 +25,5 @@ foreach ($i in 1..20) {
     if ($h) { $ok = $true; break }
     Start-Sleep 1
 }
-if (-not $ok) { throw "A API não respondeu. Veja $Logs\api.log" }
+if (-not $ok) { throw "A API não respondeu ($script:ErroApi). Veja $Logs\api.log" }
 Write-Host "Robô IHQ ligado: modo $($h.modo). Painel: https://localhost:$Porta (na rede: https://$env:COMPUTERNAME`:$Porta)" -ForegroundColor Green

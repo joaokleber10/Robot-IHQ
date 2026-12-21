@@ -43,16 +43,18 @@ function Garantir-Certificado {
     if ($LASTEXITCODE -ne 0) { throw "Não consegui criar o certificado HTTPS do painel." }
 }
 
-# Pergunta à API se ela está no ar. Devolve a resposta do /health ou $null.
-# Aceita o certificado próprio do painel só nesta conferência local.
+# Pergunta à API se ela está no ar. Devolve a resposta do /health ou $null (o motivo fica em $script:ErroApi).
+# Usa o Python do robô, que aceita o certificado próprio do painel só nesta conferência local
+# (o Windows PowerShell 5.1 nem sempre aceita trocar a validação de certificado).
 function Testar-Api {
-    $extra = @{}
-    if ($PSVersionTable.PSVersion.Major -ge 6) { $extra.SkipCertificateCheck = $true }
-    else {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-    }
-    try { return Invoke-RestMethod "https://127.0.0.1:$Porta/api/v1/health" -TimeoutSec 2 @extra } catch { return $null }
+    $ErrorActionPreference = "Continue"   # o stderr do Python não pode virar erro fatal aqui
+    $codigo = "import json,ssl,sys,urllib.request as u;" +
+        "r=u.urlopen('https://127.0.0.1:$Porta/api/v1/health',context=ssl._create_unverified_context(),timeout=3);" +
+        "sys.stdout.write(r.read().decode())"
+    $saida = & $Python -c $codigo 2>&1
+    if ($LASTEXITCODE -eq 0) { $script:ErroApi = $null; return ($saida -join "") | ConvertFrom-Json }
+    $script:ErroApi = ($saida | Select-Object -Last 1) -as [string]
+    return $null
 }
 
 # Raiz confiável da máquina (sem depender da unidade Cert:)

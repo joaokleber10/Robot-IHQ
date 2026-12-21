@@ -34,9 +34,9 @@ if ($LASTEXITCODE -ne 0) { Get-Content "$Dados\logs\api.log" -ErrorAction Silent
 
 Write-Host "== Painel em HTTPS com certificado confiado neste PC =="
 # Sem pular a conferência do certificado: o instalador deve ter posto o certificado do painel como confiável
-$r = & powershell.exe -NoProfile -Command "(Invoke-WebRequest https://localhost:8000/ -UseBasicParsing).StatusCode"
+$r = & powershell.exe -NoProfile -Command 'try { (Invoke-WebRequest https://localhost:8000/ -UseBasicParsing).StatusCode } catch { $_.Exception.ToString() }'
 if ("$r".Trim() -ne "200") { Falha "painel não abriu em https://localhost:8000 ($r)" }
-$h = & powershell.exe -NoProfile -Command "(Invoke-RestMethod https://localhost:8000/api/v1/health) | ConvertTo-Json -Compress"
+$h = & "$App\python\python.exe" -c "import urllib.request as u; print(u.urlopen('https://localhost:8000/api/v1/health').read().decode())"
 Write-Host "health: $h"
 
 Write-Host "== Navegador do robô =="
