@@ -128,17 +128,9 @@ Copie a pasta do projeto para o computador do laboratório e, na pasta `windows/
 
 | Passo | Ação |
 |---|---|
-<<<<<<< HEAD
 | 1 | Execute **`Instalar.bat`**. Ele instala o que faltar, prepara o ambiente do robô, o navegador e o painel, e pergunta: quem são os **administradores** (usuários do apLIS), se o robô vai **operar o apLIS de verdade** ou só simular, se pode **confiar no certificado** do painel, e se quer atalho na Área de Trabalho e **ligar junto com o Windows**. No fim mostra a senha reserva do `admin`. |
 | 2 | Use o atalho **Robô IHQ** (menu Iniciar ou Área de Trabalho): liga o robô, se estiver desligado, e abre `https://localhost:8000`. **Parar o Robô IHQ** desliga. Os `.bat` de iniciar e parar continuam funcionando. |
 | 3 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `https://NOME-DO-PC:8000` |
-=======
-| 1 | Execute **`Instalar.bat`**: cria o ambiente, instala o navegador do robô, gera o painel e cria o `.env` com segredo e senha do admin. |
-| 2 | Edite o `.env` e defina `ROBO_MODO=real` para operar o apLIS (mantenha `simulacao` para treinar). |
-| 3 | **`Iniciar Robo IHQ.bat`** liga tudo e **`Parar Robo IHQ.bat`** desliga. O painel fica em `https://localhost:8000`. |
-| 4 | Para iniciar junto com o Windows: `powershell -ExecutionPolicy Bypass -File windows\iniciar-com-windows.ps1` |
-| 5 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `https://NOME-DO-PC:8000` |
->>>>>>> origin/main
 
 - **Aviso de certificado:** na primeira vez, o navegador avisa que a conexão "não é particular", porque o certificado
   é do próprio PC do robô. Para tirar o aviso de vez, copie `backend\dados\tls\painel.crt` para cada PC, abra o arquivo,
