@@ -128,7 +128,7 @@ Copie a pasta do projeto para o computador do laboratório e, na pasta `windows/
 
 | Passo | Ação |
 |---|---|
-| 1 | Execute **`Instalar.bat`**. Ele instala o que faltar, prepara o ambiente do robô, o navegador e o painel, e pergunta: quem são os **administradores** (usuários do apLIS), se o robô vai **operar o apLIS de verdade** ou só simular, se pode **confiar no certificado** do painel, e se quer atalho na Área de Trabalho e **ligar junto com o Windows**. No fim mostra a senha reserva do `admin`. |
+| 1 | Execute **`Instalar.bat`**. Ele instala o que faltar, prepara o ambiente do robô, o navegador e o painel, e pergunta: **nome e senha do administrador** do painel (Enter na senha gera uma), quais usuários do apLIS também são **administradores**, se o robô vai **operar o apLIS de verdade** ou só simular, se pode **confiar no certificado** do painel, e se quer atalho na Área de Trabalho e **ligar junto com o Windows**. |
 | 2 | Use o atalho **Robô IHQ** (menu Iniciar ou Área de Trabalho): liga o robô, se estiver desligado, e abre `https://localhost:8000`. **Parar o Robô IHQ** desliga. Os `.bat` de iniciar e parar continuam funcionando. |
 | 3 | Para liberar na rede do laboratório (como administrador): `windows\liberar-na-rede.ps1`. Nos outros PCs: `https://NOME-DO-PC:8000` |
 

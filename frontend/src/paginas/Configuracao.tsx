@@ -13,10 +13,13 @@ export default function Configuracao() {
   const [msg, setMsg] = useState<{ tipo: 'info' | 'erro'; texto: string } | null>(null)
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [nu, setNu] = useState({ nome: '', senha: '', papel: 'operador' })
+  const [podeDesligar, setPodeDesligar] = useState(false)
+  const [desligar, setDesligar] = useState<'nada' | 'confirmar' | 'desligando' | 'desligado'>('nada')
 
   useEffect(() => {
     api.config().then(setCfg).catch((e) => setMsg({ tipo: 'erro', texto: mensagemErro(e) }))
     if (admin) api.usuarios().then(setUsuarios).catch(() => {})
+    if (admin) api.saude().then((h) => setPodeDesligar(!!h.pode_desligar)).catch(() => {})
   }, [admin])
 
   if (!cfg) return msg ? <div className="aviso erro">{msg.texto}</div> : <p className="pequeno">Carregando…</p>
@@ -35,6 +38,17 @@ export default function Configuracao() {
       setCfg(await api.salvarConfig(cfg!))
       setMsg({ tipo: 'info', texto: 'Salvo. Vale para as próximas listas enviadas.' })
     } catch (err) {
+      setMsg({ tipo: 'erro', texto: mensagemErro(err) })
+    }
+  }
+
+  async function desligarRobo() {
+    setDesligar('desligando')
+    try {
+      await api.desligar()
+      setDesligar('desligado')
+    } catch (err) {
+      setDesligar('nada')
       setMsg({ tipo: 'erro', texto: mensagemErro(err) })
     }
   }
@@ -161,6 +175,26 @@ export default function Configuracao() {
               </select></label>
             <button className="botao"><Icone nome="usuario" tamanho={16} />Criar usuário</button>
           </form>
+        </section>
+      )}
+
+      {admin && podeDesligar && (
+        <section className="cartao">
+          <div className="cartao-cabeca"><div><h2>Desligar o robô</h2>
+            <p>Desliga o robô e este painel no computador do robô. Para ligar de novo, use o atalho Robô IHQ naquele computador.</p></div></div>
+          {desligar === 'desligado' ? (
+            <div className="aviso info" role="status">Robô desligado. Esta página para de responder; para voltar, ligue pelo atalho Robô IHQ.</div>
+          ) : desligar === 'nada' ? (
+            <button type="button" className="botao perigo" onClick={() => setDesligar('confirmar')}>
+              <Icone nome="pausa" tamanho={16} />Desligar robô</button>
+          ) : (
+            <div className="linha-form">
+              <span>Tem certeza? Se uma lista estiver rodando, ela para no caso atual.</span>
+              <button type="button" className="botao perigo" disabled={desligar === 'desligando'} onClick={desligarRobo}>
+                {desligar === 'desligando' ? 'Desligando…' : 'Sim, desligar'}</button>
+              <button type="button" className="botao" disabled={desligar === 'desligando'} onClick={() => setDesligar('nada')}>Cancelar</button>
+            </div>
+          )}
         </section>
       )}
     </>
