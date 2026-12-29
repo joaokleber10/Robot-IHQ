@@ -138,7 +138,7 @@ Copie a pasta do projeto para o computador do laboratório e, na pasta `windows/
   `painel.key`. Se o nome ou o IP do PC do robô mudar, apague os dois arquivos da pasta `tls` e inicie de novo.
 - Endereços antigos com `http://` param de abrir: use `https://`.
 - Logs em `backend\logs\` (`api.log` e `robo.log`).
-- Para atualizar: `git pull` (ou copie a pasta nova por cima, mantendo `.env` e `backend\dados`), depois `Instalar.bat`. O `.env` existente é mantido.
+- **Para atualizar:** descompacte a versão nova em qualquer pasta (ex.: Downloads) e dê dois cliques em **`Atualizar Robo IHQ.bat`**, na raiz dela. Ele acha a instalação pelo atalho do menu Iniciar, desliga o robô, copia os arquivos novos mantendo `.env`, `backend\dados`, logs e perfil do navegador, atualiza dependências e painel e liga o robô de novo. Pelo Git: `git pull` e depois o mesmo `.bat`.
 - O computador precisa ficar ligado e com o usuário logado enquanto o robô trabalha. Uma lista roda por vez; as demais aguardam na fila.
 
 ## Instalação com Docker
