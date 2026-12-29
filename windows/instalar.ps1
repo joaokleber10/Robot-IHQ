@@ -1,7 +1,8 @@
 ﻿# Prepara este computador para o Robô IHQ, de ponta a ponta. Pode rodar de novo para atualizar.
 # Se faltar Python 3.12+ ou Node.js 20+, instala pelo winget (pode pedir confirmação do Windows).
 # -SemPerguntas: responde "não" a tudo (modo simulação, sem atalhos extras) — usado no teste automático.
-param([switch]$SemPerguntas)
+# -Atualizacao: usado pelo "Atualizar Robo IHQ.bat"; mantém .env, certificado e atalhos como estão, sem perguntas.
+param([switch]$SemPerguntas, [switch]$Atualizacao)
 . "$PSScriptRoot\comum.ps1"
 
 function Passo($texto) { Write-Host "`n== $texto ==" -ForegroundColor Cyan }
@@ -117,7 +118,7 @@ $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 (Join
 $loja = New-Object Security.Cryptography.X509Certificates.X509Store "Root", "CurrentUser"
 $loja.Open("ReadWrite")
 try {
-    if (-not ($loja.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)) {
+    if (-not $Atualizacao -and -not ($loja.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)) {
         if (Perguntar "Confiar no certificado do painel neste usuário? (tira o aviso do navegador; o Windows vai pedir confirmação)" "S") {
             $loja.Add($cert)
         }
@@ -140,11 +141,11 @@ $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Robô IHQ"
 New-Item -ItemType Directory -Force $menu | Out-Null
 Criar-Atalho (Join-Path $menu "Robô IHQ.lnk") "abrir.ps1"
 Criar-Atalho (Join-Path $menu "Parar o Robô IHQ.lnk") "parar.ps1"
-if (Perguntar "Criar atalho na Área de Trabalho?" "S") {
+if (-not $Atualizacao -and (Perguntar "Criar atalho na Área de Trabalho?" "S")) {
     Criar-Atalho (Join-Path ([Environment]::GetFolderPath("Desktop")) "Robô IHQ.lnk") "abrir.ps1"
 }
 $inicio = Join-Path ([Environment]::GetFolderPath("Startup")) "Robô IHQ.lnk"
-if (Perguntar "Ligar o robô sozinho quando $env:USERNAME entrar no Windows?" "S") {
+if (-not $Atualizacao -and (Perguntar "Ligar o robô sozinho quando $env:USERNAME entrar no Windows?" "S")) {
     Criar-Atalho $inicio "abrir.ps1" "-SemNavegador"
 }
 

@@ -8,6 +8,7 @@ on:
       - '.github/workflows/windows.yml'
       - '.github/scripts/**'
       - 'backend/app/routers/sistema.py'
+      - 'Atualizar Robo IHQ.bat'
 
 jobs:
   instalar-e-ligar:
@@ -34,3 +35,17 @@ jobs:
         run: |
           $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Robô IHQ"
           foreach ($a in "Robô IHQ.lnk", "Parar o Robô IHQ.lnk") { if (-not (Test-Path (Join-Path $menu $a))) { throw "faltou o atalho $a" } }
+      - name: Atualizar com a versão de outra pasta (como o cliente faz)
+        shell: pwsh
+        run: |
+          $nova = "D:\versao-nova"
+          robocopy . $nova /E /NFL /NDL /NJH /NJS /XD .git .venv node_modules dados logs dist | Out-Null
+          "marcador" | Set-Content "$nova\backend\NOVA_VERSAO.txt"
+          $antes = (Get-FileHash .env).Hash
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$nova\windows\atualizar.ps1"
+          if ($LASTEXITCODE -ne 0) { Get-Content backend\logs\api.log -ErrorAction SilentlyContinue; throw "atualizar.ps1 falhou" }
+          if (-not (Test-Path backend\NOVA_VERSAO.txt)) { throw "a versão nova não foi copiada" }
+          if ((Get-FileHash .env).Hash -ne $antes) { throw "o .env mudou na atualização" }
+          if (-not (Test-Path backend\dados\processos.json)) { throw "o robô não ficou ligado" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File windows\parar.ps1
+          Write-Host "atualização OK"
