@@ -40,8 +40,12 @@ def _anexar_login_aplis(ex: Execucao, u: Usuario) -> None:
     if s.aplis_usuario and s.aplis_senha:
         ex.aplis_usuario, ex.aplis_credencial = s.aplis_usuario, None
         return
+    if u.origem == "aplis":  # a senha fica só na memória da API: some quando o robô é reiniciado
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "O robô foi reiniciado e não guarda a sua senha do apLIS. Clique em Sair e entre de novo.")
     raise HTTPException(status.HTTP_409_CONFLICT,
-                        "Para rodar no apLIS real, saia e entre no painel com o seu usuário e senha do apLIS.")
+                        "Para rodar no apLIS real, saia e entre no painel com o seu usuário e senha do apLIS "
+                        "(ou preencha APLIS_USUARIO e APLIS_SENHA no .env e reinicie o robô).")
 
 
 def _em_conferencia(ex: Execucao) -> None:

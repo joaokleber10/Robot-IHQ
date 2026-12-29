@@ -333,8 +333,8 @@ class Worker:
                 return {"mensagem": f"Diagnóstico e laudo microscópico já estavam preenchidos na {ihq}."}
             return {"mensagem": f"Diagnóstico {diag} e laudo microscópico (modelo + laudo do {caso.original}) gravados."}
         if etapa == INTERPRETAR:
-            primeira = cfg.get("interpretacao_primeira", "Negativo")
-            demais = cfg.get("interpretacao_demais", "Positivo")
+            primeira = cfg.get("interpretacao_primeira", "Positivo")
+            demais = cfg.get("interpretacao_demais", "Negativo")
             n = exe.marcar_interpretacao(ihq, primeira, demais)
             return {"mensagem": f"Interpretação na Microscopia: 1º anticorpo {primeira}, demais {demais} ({n} linhas)."}
         if etapa == CONFERIR:

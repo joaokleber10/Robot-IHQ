@@ -18,6 +18,10 @@ CONFIG_PADRAO = RAIZ / "config.padrao.json"
 CHAVES_EDITAVEIS = {"painel_anticorpos", "modelo_parecer", "tempo_espera_ms", "max_tentativas",
                     "confirmar_gravacoes", "pausar_apos_erros_seguidos", "patologista_supervisor"}
 
+# Regras que valem sempre como estão no config.padrao.json, mesmo num config.json salvo antes de mudarem
+# (ex.: 29/12/2026 o João inverteu a interpretação: 1º anticorpo Positivo, demais Negativo).
+CHAVES_DO_PADRAO = {"interpretacao_primeira", "interpretacao_demais"}
+
 _lock = threading.Lock()
 
 
@@ -92,6 +96,7 @@ def carregar_config(caminho: Path | None = None) -> dict:
     # Chaves novas da versão atual que ainda não existem no arquivo salvo vêm do padrão
     padrao = json.loads(CONFIG_PADRAO.read_text(encoding="utf-8"))
     junto = {**padrao, **cfg}
+    junto.update({k: padrao[k] for k in CHAVES_DO_PADRAO if k in padrao})
     # Seletores novos (ex.: de uma etapa nova) também vêm do padrão; os já salvos continuam valendo.
     if isinstance(padrao.get("seletores"), dict) and isinstance(cfg.get("seletores"), dict):
         junto["seletores"] = {**padrao["seletores"], **cfg["seletores"]}

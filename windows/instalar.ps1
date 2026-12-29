@@ -66,24 +66,49 @@ try {
 
 Passo "Configuração (.env)"
 New-Item -ItemType Directory -Force $Dados, $Logs | Out-Null
+function Ler-SenhaAdmin {
+    while ($true) {
+        $s1 = Read-Host "Senha do administrador do painel (mínimo 8 caracteres; Enter = gerar uma)" -AsSecureString
+        $t1 = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s1))
+        if (-not $t1) { return $null }
+        if ($t1.Length -lt 8) { Write-Host "A senha precisa ter pelo menos 8 caracteres." -ForegroundColor Red; continue }
+        if ($t1 -match '[''\\\r\n]|\$\{') { Write-Host "A senha não pode ter aspas simples ('), barra invertida (\) nem `${." -ForegroundColor Red; continue }
+        $s2 = Read-Host "Repita a senha" -AsSecureString
+        $t2 = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s2))
+        if ($t1 -ceq $t2) { return $t1 }
+        Write-Host "As senhas não conferem. Tente de novo." -ForegroundColor Red
+    }
+}
 if (-not (Test-Path $EnvArquivo)) {
     $segredo = & $Python -c "import secrets;print(secrets.token_urlsafe(48))"
-    $senhaAdmin = & $Python -c "import secrets;print(secrets.token_urlsafe(12))"
+    $nomeAdmin = "admin"
+    $senhaAdmin = $null
     $admins = ""
     if (-not $SemPerguntas) {
-        $admins = Read-Host "Usuários do apLIS que serão ADMINISTRADORES do painel (separe por vírgula)"
+        $n = Read-Host "Nome do usuário administrador do painel [admin]"
+        if ($n -and $n.Trim()) { $nomeAdmin = $n.Trim() -replace '[^\w.@-]', '' }
+        $senhaAdmin = Ler-SenhaAdmin
+        $admins = Read-Host "Usuários do apLIS que também serão ADMINISTRADORES do painel (separe por vírgula; Enter = nenhum)"
         $admins = ($admins -split '[,;\s]+' | Where-Object { $_ }) -join ","
     }
+    $gerada = -not $senhaAdmin
+    if ($gerada) { $senhaAdmin = & $Python -c "import secrets;print(secrets.token_urlsafe(12))" }
     $modo = if (Perguntar "O robô deve operar o apLIS de verdade? (N = só simulação, para treinar)" "N") { "real" } else { "simulacao" }
-    $linhas = (Get-Content (Join-Path $Raiz ".env.exemplo") -Encoding UTF8) `
-        -replace '^SESSION_SECRET=.*$', "SESSION_SECRET=$segredo" `
-        -replace '^ADMIN_SENHA_INICIAL=.*$', "ADMIN_SENHA_INICIAL=$senhaAdmin" `
-        -replace '^ADMINS_APLIS=.*$', "ADMINS_APLIS=$admins" `
-        -replace '^ROBO_MODO=.*$', "ROBO_MODO=$modo"
+    # Troca linha a linha sem -replace (uma senha com $ estragaria a troca). Valores entre aspas simples: o .env lê literal.
+    $valores = @{ SESSION_SECRET = $segredo; ADMIN_USUARIO = $nomeAdmin; ADMIN_SENHA_INICIAL = "'$senhaAdmin'";
+                  ADMINS_APLIS = $admins; ROBO_MODO = $modo }
+    $linhas = foreach ($l in (Get-Content (Join-Path $Raiz ".env.exemplo") -Encoding UTF8)) {
+        $chave = ($l -split '=', 2)[0]
+        if ($l -notmatch '^\s*#' -and $valores.ContainsKey($chave)) { "$chave=$($valores[$chave])" } else { $l }
+    }
     [IO.File]::WriteAllLines($EnvArquivo, [string[]]$linhas, (New-Object Text.UTF8Encoding $false))
-    Write-Host "Senha reserva do usuário admin do painel: $senhaAdmin  (anote; ela fica no .env)" -ForegroundColor Yellow
+    if ($gerada) {
+        Write-Host "Administrador do painel: usuário '$nomeAdmin', senha $senhaAdmin  (anote; ela fica no .env)" -ForegroundColor Yellow
+    } else {
+        Write-Host "Administrador do painel: usuário '$nomeAdmin' com a senha que você escolheu." -ForegroundColor Yellow
+    }
 } else {
-    Write-Host "O .env já existe e foi mantido."
+    Write-Host "O .env já existe e foi mantido (o administrador do painel não muda)."
 }
 
 Passo "Certificado HTTPS do painel"

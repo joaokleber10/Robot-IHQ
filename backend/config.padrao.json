@@ -10,8 +10,8 @@
   "status_final": "Microscopia",
   "diagnostico_micro": "2 - CEC",
   "modelo_laudo_micro": "@IHQ-Geral",
-  "interpretacao_primeira": "Negativo",
-  "interpretacao_demais": "Positivo",
+  "interpretacao_primeira": "Positivo",
+  "interpretacao_demais": "Negativo",
   "painel_anticorpos": [
     "P63",
     "S100",

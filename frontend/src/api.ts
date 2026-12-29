@@ -32,6 +32,7 @@ export const api = {
   logout: () => req<void>('/auth/logout', { method: 'POST' }),
   eu: () => req<Usuario>('/auth/eu'),
   saude: () => req<Saude>('/health'),
+  desligar: () => req<{ desligando: boolean }>('/sistema/desligar', { method: 'POST' }),
   etapas: () => req<Etapa[]>('/etapas'),
 
   enviarLista: (arquivo: File) => {
