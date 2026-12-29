@@ -19,7 +19,7 @@ O robô abre as imuno-histoquímicas no apLIS e as leva até a Microscopia, a pa
 2. Confira a lista, tire ou inclua casos e clique em **Iniciar**.
 3. Acompanhe em **Execução**. Cada caso passa por: criar a IHQ, Técnica (supervisor, topografia, parecer e lâminas),
    status Microscopia, diagnóstico "2 - CEC" com o laudo (@IHQ-Geral + laudo do caso de origem) e a interpretação
-   dos anticorpos (1º Negativo, demais Positivo).
+   dos anticorpos (1º Positivo, demais Negativo).
 4. No fim, baixe o relatório. Casos com erro podem ser reprocessados com **Reprocessar erros**.
 
 ## O que o robô nunca faz

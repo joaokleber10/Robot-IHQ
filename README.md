@@ -82,7 +82,7 @@ flowchart TD
     D --> E[Supervisor, procedimento,<br/>topografia, parecer e lâminas]
     E --> F[Salvar e status Microscopia]
     F --> G[Diagnóstico 2 - CEC e<br/>Laudo Microscópico @IHQ-Geral]
-    G --> H[Interpretação dos anticorpos<br/>1º Negativo, demais Positivo]
+    G --> H[Interpretação dos anticorpos<br/>1º Positivo, demais Negativo]
     H --> I[Conferir status final]
 ```
 

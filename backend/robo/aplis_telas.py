@@ -651,7 +651,7 @@ class AplisTelas:
 
     def marcar_interpretacao(self, ihq: str, primeira: str, demais: str) -> int:
         """Microscopia > "Diagnóstico de Imunoistoquímica" (#divBtnImuno): na janela "Diagnóstico Anticorpo",
-        a 1ª linha recebe `primeira` (ex.: Negativo) e as demais `demais` (ex.: Positivo); grava no ✓ (#ihq_sal).
+        a 1ª linha recebe `primeira` (ex.: Positivo) e as demais `demais` (ex.: Negativo); grava no ✓ (#ihq_sal).
         Mapeado em 18/12 na 726-5143. Nunca toca em "Assina e libera a requisição" (#a_msal)."""
         self._abrir("microscopia", ihq)
         self._icone("botao_imuno_micro")

@@ -74,7 +74,7 @@ export default function Configuracao() {
         <section className="cartao">
           <div className="cartao-cabeca">
             <div><h2>Painel de anticorpos</h2><p>Uma lâmina por anticorpo, nesta ordem, em todos os casos. Na Microscopia, o 1º
-              recebe Negativo e os demais Positivo.</p></div>
+              recebe Positivo e os demais Negativo.</p></div>
             <span className="contagem">{cfg.painel_anticorpos.length}</span>
           </div>
           <ol className="lista-anticorpos">
